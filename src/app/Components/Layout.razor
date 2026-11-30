@@ -1,10 +1,15 @@
 @inherits LayoutComponentBase
 
+@*
+    The shell's navigation. Every page that exists is reachable from here: a page with a route and no link is
+    a page only its author can visit, which is what the labels screen was.
+*@
 <div class="flex h-screen flex-col overflow-hidden">
     <header class="flex items-center justify-between gap-4 border-b px-6 py-3">
-        <span class="text-lg font-semibold">Tinytools</span>
-        <nav class="flex items-center gap-4 text-sm">
+        <a class="text-lg font-semibold" href="">Tinytools</a>
+        <nav class="flex items-center gap-4 text-sm" data-slot="nav">
             <a class="text-sm underline-offset-4 hover:underline" href="templates">Templates</a>
+            <a class="text-sm underline-offset-4 hover:underline" href="templates/labels" data-slot="nav-labels">Labels</a>
         </nav>
     </header>
     <main class="flex-1 min-h-0 overflow-hidden" style="display:flex;flex-direction:column">

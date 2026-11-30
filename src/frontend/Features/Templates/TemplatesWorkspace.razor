@@ -218,7 +218,12 @@
                         </section>
                     }
 
-                    <h3 class="wi-side-label">LABELS</h3>
+                    <div class="wi-side-head">
+                        <h3 class="wi-side-label">LABELS</h3>
+                        @* The catalogue lives on its own screen, so the drawer points at it. Without
+                           this the manager existed and nothing linked to it. *@
+                        <a class="wi-btn" data-variant="ghost" href="templates/labels">Manage</a>
+                    </div>
                     <div class="wi-labels" data-slot="labels">
                         @foreach (var label in selected.Labels)
                         {
@@ -318,8 +323,19 @@
     {
         Store.Changed += OnStoreChanged;
         VersionStore.Changed += OnStoreChanged;
-        await Effects.LoadAsync(Store);
-        await VersionEffects.LoadAsync(VersionStore);
+
+        // The catalogue is remote. A failure is shown as state rather than thrown out of the render,
+        // which is what turned an unreachable API into a 500 on this page while the labels screen
+        // handled the same condition.
+        try
+        {
+            await Effects.LoadAsync(Store);
+            BuildCatalogue();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            Store.Dispatch(new WorkspaceFailed(exception.Message));
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -332,6 +348,33 @@
             await _splitterModule.InvokeVoidAsync("attach", _rootRow, _splitter, _listColumn, _splitterCallback);
             _splitterAttached = true;
         }
+    }
+
+    /// <summary>
+    /// Builds the label catalogue from the templates the store holds.
+    ///
+    /// The workspace has no separate catalogue service, and a label in use on any template is a label a
+    /// user can choose. Without this the picker was handed an empty list and offered nothing.
+    /// </summary>
+    private void BuildCatalogue()
+    {
+        _catalogue =
+        [
+            .. Store.State.Templates
+                .SelectMany(template => template.Labels)
+                .GroupBy(label => label.Id)
+                .Select(group => group.First())
+                .OrderBy(label => label.Group?.Name, StringComparer.Ordinal)
+                .ThenBy(label => label.Value),
+        ];
+
+        _labelGroups =
+        [
+            .. _catalogue
+                .Where(label => label.Group is not null)
+                .GroupBy(label => label.Group!.Id)
+                .Select(group => group.First().Group!),
+        ];
     }
 
     private void OnStoreChanged() => InvokeAsync(StateHasChanged);
