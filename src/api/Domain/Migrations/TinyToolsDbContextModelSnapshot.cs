@@ -107,6 +107,62 @@ namespace LowlandTech.TinyTools.Api.Domain.Migrations
                     b.ToTable("TinyTools_Imports", "tinytools");
                 });
 
+            modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplateLabel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId");
+
+                    b.ToTable("TinyTools_TemplateLabels", "tinytools");
+                });
+
+            modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplateLabelGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Exclusive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Formula")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TinyTools_TemplateLabelGroups", "tinytools");
+                });
+
             modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplatePackage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -222,6 +278,21 @@ namespace LowlandTech.TinyTools.Api.Domain.Migrations
                     b.ToTable("TinyTools_TemplateVersions", "tinytools");
                 });
 
+            modelBuilder.Entity("TemplateTemplateLabel", b =>
+                {
+                    b.Property<Guid>("LabelsId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TemplatesId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("LabelsId", "TemplatesId");
+
+                    b.HasIndex("TemplatesId");
+
+                    b.ToTable("TinyTools_TemplateTemplateLabel", "tinytools");
+                });
+
             modelBuilder.Entity("TemplateTemplatePackage", b =>
                 {
                     b.Property<Guid>("PackagesId")
@@ -246,6 +317,15 @@ namespace LowlandTech.TinyTools.Api.Domain.Migrations
                         .IsRequired();
 
                     b.Navigation("Package");
+                });
+
+            modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplateLabel", b =>
+                {
+                    b.HasOne("LowlandTech.TinyTools.Core.Entities.TemplateLabelGroup", "Group")
+                        .WithMany("Labels")
+                        .HasForeignKey("GroupId");
+
+                    b.Navigation("Group");
                 });
 
             modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplateStep", b =>
@@ -278,6 +358,21 @@ namespace LowlandTech.TinyTools.Api.Domain.Migrations
                     b.Navigation("Template");
                 });
 
+            modelBuilder.Entity("TemplateTemplateLabel", b =>
+                {
+                    b.HasOne("LowlandTech.TinyTools.Core.Entities.TemplateLabel", null)
+                        .WithMany()
+                        .HasForeignKey("LabelsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LowlandTech.TinyTools.Core.Entities.Template", null)
+                        .WithMany()
+                        .HasForeignKey("TemplatesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TemplateTemplatePackage", b =>
                 {
                     b.HasOne("LowlandTech.TinyTools.Core.Entities.TemplatePackage", null)
@@ -306,6 +401,11 @@ namespace LowlandTech.TinyTools.Api.Domain.Migrations
             modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplateFlow", b =>
                 {
                     b.Navigation("Steps");
+                });
+
+            modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplateLabelGroup", b =>
+                {
+                    b.Navigation("Labels");
                 });
 
             modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplatePackage", b =>

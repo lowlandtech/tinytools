@@ -95,6 +95,26 @@ public sealed class TemplatesWorkspaceStore
                 await library.UpdateAsync(template, ct);
         }
 
+        /// <summary>
+        /// Replaces the selected template's labels and persists the template.
+        ///
+        /// One call rather than add/remove pairs, because the exclusivity rule can do both at once: picking
+        /// a second label from an exclusive group removes the first and adds the new one in a single change.
+        /// </summary>
+        public async Task SetLabelsAsync(
+            TemplatesWorkspaceStore store, Template template, IReadOnlyList<TemplateLabel> labels,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentNullException.ThrowIfNull(template);
+            ArgumentNullException.ThrowIfNull(labels);
+
+            store.Dispatch(new WorkspaceTemplateLabelsChanged(labels));
+
+            if (store.State.Selected is { } current)
+                await library.UpdateAsync(current, ct);
+        }
+
         /// <summary>Detaches a label from the selected template and persists the template.</summary>
         public async Task RemoveLabelAsync(
             TemplatesWorkspaceStore store, Guid labelId, CancellationToken ct = default)

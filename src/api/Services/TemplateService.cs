@@ -13,6 +13,10 @@ public sealed class TemplateService(TinyToolsDbContext database, ITemplateExecut
             .AsNoTracking()
             .Include(template => template.Versions)
             .Include(template => template.Packages)
+            // Labels and their group are what the workspace renders as chips, so they are part of the
+            // shape a reader sees rather than a lazy detail fetched later.
+            .Include(template => template.Labels)
+            .ThenInclude(label => label.Group)
             .OrderBy(template => template.Name)
             .ToListAsync(ct);
 

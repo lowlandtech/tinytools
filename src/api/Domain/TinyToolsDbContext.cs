@@ -35,6 +35,17 @@ public sealed class TinyToolsDbContext(DbContextOptions<TinyToolsDbContext> opti
             .HasMany(template => template.Packages)
             .WithMany(package => package.Templates);
 
+        // Labels are catalogue entries shared across templates, so the link is many-to-many. Without
+        // this the relationship is unconfigured and a create carrying labels fails at save.
+        modelBuilder.Entity<Template>()
+            .HasMany(template => template.Labels)
+            .WithMany(label => label.Templates);
+
+        modelBuilder.Entity<TemplateLabelGroup>()
+            .HasMany(group => group.Labels)
+            .WithOne(label => label.Group)
+            .HasForeignKey(label => label.GroupId);
+
         modelBuilder.Entity<TemplatePackage>()
             .HasMany(package => package.Imports)
             .WithOne(import => import.Package)

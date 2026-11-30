@@ -12,7 +12,26 @@ public sealed record TemplateResponse(
     string Name,
     bool IsActive,
     IReadOnlyList<TemplateVersionResponse> Versions,
-    IReadOnlyList<TemplatePackageResponse> Packages);
+    IReadOnlyList<TemplatePackageResponse> Packages,
+    IReadOnlyList<TemplateLabelResponse> Labels);
+
+    /// <summary>A label as a client sees it: the chip, its value, and the group it belongs to.</summary>
+public sealed record TemplateLabelResponse(
+    Guid Id,
+    string Title,
+    string Color,
+    double Value,
+    Guid? GroupId,
+    TemplateLabelGroupResponse? Group,
+    bool IsDefault);
+
+/// <summary>A label group as a client sees it: its type, exclusivity and formula.</summary>
+public sealed record TemplateLabelGroupResponse(
+    Guid Id,
+    string Name,
+    string Type,
+    bool Exclusive,
+    string Formula);
 
 public sealed record TemplateVersionResponse(
     Guid Id,
@@ -45,9 +64,30 @@ public static class TemplateContracts
             .OrderBy(version => version.Name, StringComparer.Ordinal)
             .Select(version => version.ToResponse())
             .ToList(),
-        template.Packages.Select(package => package.ToResponse()).ToList());
+        template.Packages.Select(package => package.ToResponse()).ToList(),
+        // Labels travel with the template: the workspace renders them as chips and the picker
+        // needs their group to apply exclusivity.
+        template.Labels.Select(label => label.ToResponse()).ToList());
 
-    public static TemplateVersionResponse ToResponse(this TemplateVersion version) => new(
+
+/// <summary>A label group as a client sees it: its type, exclusivity and formula.</summary>
+public static TemplateLabelResponse ToResponse(this TemplateLabel label) => new(
+    label.Id,
+    label.Title,
+    label.Color,
+    label.Value,
+    label.GroupId,
+    label.Group?.ToResponse(),
+    label.IsDefault);
+
+public static TemplateLabelGroupResponse ToResponse(this TemplateLabelGroup group) => new(
+    group.Id,
+    group.Name,
+    group.Type,
+    group.Exclusive,
+    group.Formula);
+
+public static TemplateVersionResponse ToResponse(this TemplateVersion version) => new(
         version.Id,
         version.Name,
         version.IsActive,
