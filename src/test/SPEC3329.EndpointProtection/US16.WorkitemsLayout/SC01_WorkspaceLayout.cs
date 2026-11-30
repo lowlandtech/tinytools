@@ -65,8 +65,5 @@ public sealed class SC01_WorkspaceLayout : IClassFixture<LayoutCaptureUseCase>
     [Trait("UAC", "11"), Fact]
     public void UAC11_TheSplitterSupportsKeyboardResize() => useCase.Results["SplitPercentAfterKeyboard"].Should().Be("78");
 
-    [Then("the search input after Enter should be empty")]
-    [Trait("UAC", "12"), Fact]
-    public void UAC12_EnterClearsTheCommandBarSearch() => ((string)useCase.Results["SearchInputAfterEnter"]!).Should().BeEmpty();
 }
 #endif

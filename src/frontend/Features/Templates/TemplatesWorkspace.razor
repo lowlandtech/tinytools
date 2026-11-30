@@ -403,11 +403,18 @@
 
     private async Task OnSearchKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
     {
-        if (args.Key != "Enter" || !Store.State.HasSearchWithoutResults) return;
+        if (args.Key != "Enter") return;
+
+        if (!Store.State.HasSearchWithoutResults)
+        {
+            Store.Dispatch(new WorkspaceSearchChanged(string.Empty));
+            return;
+        }
 
         try
         {
             await Effects.CreateAsync(Store, Store.State.Search.Trim(), string.Empty, "{}", string.Empty);
+            Store.Dispatch(new WorkspaceSearchChanged(string.Empty));
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
