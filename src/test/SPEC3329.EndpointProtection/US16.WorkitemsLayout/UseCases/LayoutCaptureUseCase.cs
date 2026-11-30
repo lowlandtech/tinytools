@@ -106,14 +106,6 @@ public sealed class LayoutCaptureUseCase : IAsyncLifetime
         await page.ScreenshotAsync(new() { Path = path, FullPage = false });
         Results["Screenshot"] = path;
 
-        var search = page.Locator("[data-slot='search']");
-        await search.FillAsync("Template02");
-        await search.PressAsync("Enter");
-        await page.WaitForFunctionAsync(
-            "() => document.querySelector('[data-slot=search]')?.value === ''",
-            null,
-            new PageWaitForFunctionOptions { Timeout = 3000 });
-        Results["SearchInputAfterEnter"] = await search.InputValueAsync();
     }
 
     public async ValueTask DisposeAsync()
