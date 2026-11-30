@@ -16,6 +16,12 @@ public interface ITemplateLibrary
 
     Task<Template?> UpdateAsync(Template template, CancellationToken ct = default);
 
+    /// <summary>Creates a numbered version under a template without changing its current default.</summary>
+    Task<TemplateVersion?> CreateVersionAsync(Guid templateId, TemplateVersionDraft draft, CancellationToken ct = default);
+
+    /// <summary>Sets or clears a template's default version, enforcing at most one default at a time.</summary>
+    Task<bool> SetVersionDefaultAsync(Guid templateId, Guid versionId, TemplateVersionDefaultChange change, CancellationToken ct = default);
+
     Task<bool> DeleteAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
@@ -34,6 +40,12 @@ public interface ITemplateLibrary
     /// </summary>
     Task<string> RenderAsync(string template, string json, CancellationToken ct = default);
 }
+
+/// <summary>The editable fields copied into a newly created template version.</summary>
+public sealed record TemplateVersionDraft(string Content, string? Json, string? Text, string DataType = "Workspace");
+
+/// <summary>Whether the selected version should be the template's default.</summary>
+public sealed record TemplateVersionDefaultChange(bool IsDefault);
 
 /// <summary>The outcome of rendering a version and comparing it with its expected text.</summary>
 /// <param name="Valid">Whether the rendered output matches the expected text.</param>

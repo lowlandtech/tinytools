@@ -118,6 +118,12 @@ public sealed class WorkspaceHarness : IDisposable
             return Task.FromResult<Template?>(template);
         }
 
+        public Task<TemplateVersion?> CreateVersionAsync(Guid templateId, TemplateVersionDraft draft, CancellationToken ct = default) =>
+            Task.FromResult<TemplateVersion?>(null);
+
+        public Task<bool> SetVersionDefaultAsync(Guid templateId, Guid versionId, TemplateVersionDefaultChange change, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
         public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default) =>
             Task.FromResult(items.RemoveAll(t => t.Id == id) > 0);
 

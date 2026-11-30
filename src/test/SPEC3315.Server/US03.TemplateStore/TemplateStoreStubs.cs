@@ -46,6 +46,18 @@ public sealed class StubLibrary : ITemplateLibrary
         return Task.FromResult<Template?>(template);
     }
 
+    public Task<TemplateVersion?> CreateVersionAsync(Guid templateId, TemplateVersionDraft draft, CancellationToken ct = default)
+    {
+        Calls.Add("create-version");
+        return Task.FromResult<TemplateVersion?>(null);
+    }
+
+    public Task<bool> SetVersionDefaultAsync(Guid templateId, Guid versionId, TemplateVersionDefaultChange change, CancellationToken ct = default)
+    {
+        Calls.Add("set-version-default");
+        return Task.FromResult(false);
+    }
+
     public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
         Calls.Add("delete");

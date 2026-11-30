@@ -127,6 +127,16 @@
         }
       }
     },
+    "/api/templates/{templateId}/versions": {
+      "post": {
+        "operationId": "CreateTemplateVersion"
+      }
+    },
+    "/api/templates/{templateId}/versions/{versionId}/default": {
+      "put": {
+        "operationId": "SetTemplateVersionDefault"
+      }
+    },
     "/api/templates/render": {
       "post": {
         "tags": [

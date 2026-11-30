@@ -42,6 +42,22 @@ public sealed class HttpTemplateLibrary(HttpClient client) : ITemplateLibrary
         return await response.Content.ReadFromJsonAsync<Template>(ct);
     }
 
+    public async Task<TemplateVersion?> CreateVersionAsync(Guid templateId, TemplateVersionDraft draft, CancellationToken ct = default)
+    {
+        var response = await client.PostAsJsonAsync($"{RoutePrefix}/{templateId}/versions", draft, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<TemplateVersion>(ct);
+    }
+
+    public async Task<bool> SetVersionDefaultAsync(Guid templateId, Guid versionId, TemplateVersionDefaultChange change, CancellationToken ct = default)
+    {
+        var response = await client.PutAsJsonAsync($"{RoutePrefix}/{templateId}/versions/{versionId}/default", change, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        response.EnsureSuccessStatusCode();
+        return true;
+    }
+
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
         var response = await client.DeleteAsync($"{RoutePrefix}/{id}", ct);
