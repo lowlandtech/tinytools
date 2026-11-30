@@ -5,11 +5,14 @@
 @using System.Globalization
 @using LowlandTech.TinyTools.Core.Abstractions
 @using LowlandTech.TinyTools.Core.Entities
+@using LowlandTech.TinyTools.Frontend.Features.Templates
 @using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace
 @using Microsoft.JSInterop
 @implements IAsyncDisposable
 @inject TemplatesWorkspaceStore Store
 @inject TemplatesWorkspaceStore.Effects Effects
+@inject ITemplateStore VersionStore
+@inject TemplateEffects VersionEffects
 @inject IJSRuntime JS
 
 @*
@@ -87,7 +90,7 @@
                         <div class="wi-card" data-clickable="true"
                              data-slot="card"
                              data-template-id="@template.Id"
-                             @onclick="() => Store.Dispatch(new WorkspaceTemplateSelected(template.Id))">
+                             @onclick="() => SelectTemplateAsync(template.Id)">
                             <div class="wi-card-top">
                                 <span class="wi-id">@ShortId(template.Id)</span>
                                 <span class="wi-chip" style="border-color: @StateColor(template); color: @StateColor(template)">
@@ -96,7 +99,7 @@
                                 </span>
                                 <span style="flex:1"></span>
                                 <button class="wi-btn" data-variant="ghost" data-slot="edit"
-                                        @onclick="() => Store.Dispatch(new WorkspaceTemplateSelected(template.Id))">Edit</button>
+                                        @onclick="() => SelectTemplateAsync(template.Id)">Edit</button>
                             </div>
                             <div class="wi-card-title">@template.Name</div>
                             <div class="wi-labels">
@@ -150,11 +153,69 @@
                     <h3 class="wi-side-label">Versions</h3>
                     @foreach (var version in selected.Versions)
                     {
-                        <div class="wi-row" data-slot="version-row">
+                        <button type="button" class="wi-row wi-version-row" data-slot="version-row"
+                                data-version-id="@version.Id"
+                                aria-pressed="@(VersionStore.State.CurrentVersion?.Id == version.Id)"
+                                @onclick="() => SelectVersionAsync(version)">
                             <span>@version.Name</span>
                             <span style="flex:1"></span>
                             <span class="wi-weight">@version.Content.Length chars</span>
-                        </div>
+                        </button>
+                    }
+
+                    @if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
+                    {
+                        <section class="wi-version-editor" data-slot="version-editor" data-version-id="@currentVersion.Id">
+                            <div class="wi-tabs" role="tablist" aria-label="Version editor">
+                                <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-content"
+                                        aria-selected="@(VersionStore.State.VersionSubTab == "content")"
+                                        @onclick='() => SelectEditorTab("content")'>Content</button>
+                                <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-text"
+                                        aria-selected="@(VersionStore.State.VersionSubTab == "text")"
+                                        @onclick='() => SelectEditorTab("text")'>Text</button>
+                                <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-data"
+                                        aria-selected="@(VersionStore.State.VersionSubTab == "data")"
+                                        @onclick='() => SelectEditorTab("data")'>Data</button>
+                            </div>
+
+                            @switch (VersionStore.State.VersionSubTab)
+                            {
+                                case "text":
+                                    <textarea class="wi-textarea" data-slot="version-text" aria-label="Text"
+                                              value="@VersionStore.State.VersionText"
+                                              @oninput='e => OnVersionChanged("text", e)'></textarea>
+                                    break;
+                                case "data":
+                                    <textarea class="wi-textarea" data-slot="version-data" aria-label="Data (JSON)"
+                                              value="@VersionStore.State.VersionJson"
+                                              @oninput='e => OnVersionChanged("json", e)'></textarea>
+                                    break;
+                                default:
+                                    <textarea class="wi-textarea" data-slot="version-content" aria-label="Content"
+                                              value="@VersionStore.State.VersionContent"
+                                              @oninput='e => OnVersionChanged("content", e)'></textarea>
+                                    break;
+                            }
+
+                            <div class="wi-version-actions">
+                                <button type="button" class="wi-btn" data-slot="version-validate"
+                                        disabled="@VersionStore.State.IsValidating"
+                                        @onclick="ValidateVersionAsync">Validate</button>
+                                <button type="button" class="wi-btn" data-variant="primary" data-slot="version-save"
+                                        disabled="@(!VersionStore.State.CanSave)"
+                                        @onclick="SaveVersionAsync">Save</button>
+                            </div>
+                            @if (VersionStore.State.ValidationError is { } validationError)
+                            {
+                                <p class="wi-error" role="alert" data-slot="version-error">@validationError</p>
+                            }
+                            else if (VersionStore.State.ValidationResult is { } validation)
+                            {
+                                <p class="@(validation.Valid ? "wi-version-valid" : "wi-error")" data-slot="version-validation">
+                                    @(validation.Valid ? "Version is valid." : validation.Output)
+                                </p>
+                            }
+                        </section>
                     }
 
                     <h3 class="wi-side-label">LABELS</h3>
@@ -171,7 +232,18 @@
                         }
                     </div>
 
-                    <button class="wi-btn" data-slot="add-label" @onclick="AddLabelAsync">Add label</button>
+                    @* The picker, the same control the labels screen uses. A label is chosen from the
+                       catalogue rather than invented here, and the chip above only removes one. *@
+                    <LabelPicker TItem="TemplateLabel"
+                                 Items="_catalogue"
+                                 NameOf="@(label => label.Title)"
+                                 MetaOf="@(label => (double?)label.Value)"
+                                 TagOf="@(label => label.Group?.Name)"
+                                 IsSelected="@(label => selected.Labels.Any(applied => applied.Id == label.Id))"
+                                 OnChosen="@(label => ChooseLabelAsync(selected, label))"
+                                 Placeholder="Add label"
+                                 SearchPlaceholder="Search labels"
+                                 DataSlot="label-picker" />
 
                     <h3 class="wi-side-label">GROUP</h3>
                     <p class="wi-weight" data-slot="group">@GroupOf(selected)</p>
@@ -223,6 +295,10 @@
 </div>
 
 @code {
+    /// <summary>The label catalogue, shared across templates.</summary>
+    private IReadOnlyList<TemplateLabel> _catalogue = [];
+    private IReadOnlyList<TemplateLabelGroup> _labelGroups = [];
+
     private string _newName = string.Empty;
     private string _newContent = string.Empty;
     private string _newJson = "{}";
@@ -241,7 +317,9 @@
     protected override async Task OnInitializedAsync()
     {
         Store.Changed += OnStoreChanged;
+        VersionStore.Changed += OnStoreChanged;
         await Effects.LoadAsync(Store);
+        await VersionEffects.LoadAsync(VersionStore);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -257,6 +335,68 @@
     }
 
     private void OnStoreChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task SelectTemplateAsync(Guid templateId)
+    {
+        if (VersionStore.State.IsDirty)
+        {
+            Store.Dispatch(new WorkspaceFailed("Save or validate the current version before changing templates."));
+            return;
+        }
+
+        Store.Dispatch(new WorkspaceTemplateSelected(templateId));
+        var selected = Store.State.Selected;
+        var version = selected?.Versions.FirstOrDefault(item => item.IsActive) ?? selected?.Versions.FirstOrDefault();
+        if (version is not null) await SelectVersionAsync(version);
+    }
+
+    private async Task SelectVersionAsync(TemplateVersion version)
+    {
+        if (VersionStore.State.CurrentVersion?.Id == version.Id) return;
+        if (VersionStore.State.IsDirty)
+        {
+            Store.Dispatch(new WorkspaceFailed("Save or validate the current version before changing versions."));
+            return;
+        }
+
+        await VersionEffects.SelectNodeAsync(VersionStore,
+            new TemplateSelectNode($"version:{version.Id}", version.Name, "version", version.Id));
+        var index = VersionStore.State.Versions.ToList().FindIndex(item => item.Id == version.Id);
+        if (index >= 0) VersionStore.Dispatch(new TemplateSetVersionIndex(index));
+        VersionStore.Dispatch(new TemplateVersionSubTabChanged("content"));
+    }
+
+    private void SelectEditorTab(string tab) => VersionStore.Dispatch(new TemplateVersionSubTabChanged(tab));
+
+    private void OnVersionChanged(string field, ChangeEventArgs args) =>
+        VersionStore.Dispatch(new TemplateEditorChanged(field, args.Value?.ToString() ?? string.Empty));
+
+    private async Task ValidateVersionAsync()
+    {
+        if (VersionStore.State.CurrentVersion is not { } version) return;
+
+        try
+        {
+            await VersionEffects.ValidateVersionAsync(VersionStore, version.Id);
+        }
+        catch (HttpRequestException exception)
+        {
+            VersionStore.Dispatch(new TemplateValidateCompleted(null, exception.Message));
+        }
+    }
+
+    private async Task SaveVersionAsync()
+    {
+        try
+        {
+            await VersionEffects.SaveVersionAsync(VersionStore);
+            await Effects.LoadAsync(Store);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            VersionStore.Dispatch(new TemplateValidateCompleted(null, exception.Message));
+        }
+    }
 
     private void OnSearch(ChangeEventArgs args) =>
         Store.Dispatch(new WorkspaceSearchChanged(args.Value?.ToString() ?? string.Empty));
@@ -300,6 +440,20 @@
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Applies a label through the shared exclusivity rule.
+    ///
+    /// The rule lives in <see cref="LabelSelection"/> rather than here, because it is the model's and not
+    /// the screen's: a second label from an exclusive group replaces the first.
+    /// </summary>
+    private async Task ChooseLabelAsync(Template template, TemplateLabel label)
+    {
+        var next = LabelSelection.Toggle([.. template.Labels], label, _labelGroups);
+
+        if (Store.State.Selected is { } selected)
+            await Effects.SetLabelsAsync(Store, selected, next);
+    }
+
     private async Task AddLabelAsync()
     {
         var label = new TemplateLabel
@@ -336,6 +490,7 @@
     public async ValueTask DisposeAsync()
     {
         Store.Changed -= OnStoreChanged;
+        VersionStore.Changed -= OnStoreChanged;
         _splitterCallback?.Dispose();
         if (_splitterModule is null) return;
         try

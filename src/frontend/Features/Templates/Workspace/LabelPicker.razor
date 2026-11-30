@@ -1,0 +1,129 @@
+@using LowlandTech.TinyTools.Core.Entities
+@using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace
+@typeparam TItem
+
+@*
+    The label picker, ported from the DSH workitems manager.
+
+    The reference implements this once and uses it in more than one place, so it is a component here rather
+    than markup copied into each screen. Its shape is the reference's exactly:
+      trigger (label + caret) → menu → search input → option rows (name, meta, tag, check)
+
+    Nothing about the selectable rows is decided here: the caller supplies them, so the same control serves
+    choosing a label for a template and filtering the catalogue.
+*@
+<div class="wi-picker" data-slot="@DataSlot">
+    <button type="button"
+            class="wi-btn wi-picker-trigger"
+            data-slot="@(DataSlot)-trigger"
+            aria-haspopup="listbox"
+            aria-expanded="@(_open ? "true" : "false")"
+            @onclick="Toggle">
+        <span class="wi-picker-label" data-slot="@(DataSlot)-label">@TriggerLabel</span>
+        <span class="wi-picker-caret" aria-hidden="true">▾</span>
+    </button>
+
+    @if (_open)
+    {
+        <div class="wi-picker-menu" data-slot="@(DataSlot)-menu" role="listbox">
+            <input class="wi-input wi-picker-input"
+                   data-slot="@(DataSlot)-search"
+                   type="search"
+                   placeholder="@SearchPlaceholder"
+                   value="@_needle"
+                   @oninput="OnNeedle" />
+
+            @if (Visible.Count == 0)
+            {
+                <div class="wi-picker-empty" data-slot="@(DataSlot)-empty">@EmptyText</div>
+            }
+            else
+            {
+                @foreach (var (item, index) in Visible.Select((value, position) => (value, position)))
+                {
+                    <button type="button"
+                            class="wi-picker-row"
+                            data-slot="@(DataSlot)-row"
+                            data-highlight="@(_highlight == index ? "true" : "false")"
+                            role="option"
+                            aria-selected="@(IsSelected(item) ? "true" : "false")"
+                            @onmouseenter="() => _highlight = index"
+                            @onclick="() => ChooseAsync(item)">
+                        <span class="wi-picker-name">@NameOf(item)</span>
+                        @if (MetaOf?.Invoke(item) is { } meta)
+                        {
+                            <span class="wi-picker-meta">@meta</span>
+                        }
+                        @if (TagOf?.Invoke(item) is { } tag)
+                        {
+                            <span class="wi-picker-tag">@tag</span>
+                        }
+                        @if (IsSelected(item))
+                        {
+                            <span class="wi-picker-check" aria-hidden="true">✓</span>
+                        }
+                    </button>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The rows to offer. The caller decides what is selectable.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>The row text, as the reference shows <c>wi-picker-name</c>.</summary>
+    [Parameter, EditorRequired] public Func<TItem, string> NameOf { get; set; } = default!;
+
+    /// <summary>An optional number shown beside the name, as the reference shows <c>wi-picker-meta</c>.</summary>
+    [Parameter] public Func<TItem, double?>? MetaOf { get; set; }
+
+    /// <summary>An optional tag shown in a pill, as the reference shows <c>wi-picker-tag</c>.</summary>
+    [Parameter] public Func<TItem, string?>? TagOf { get; set; }
+
+    /// <summary>Which rows show the tick. The reference ticks the currently chosen one.</summary>
+    [Parameter] public Func<TItem, bool> IsSelected { get; set; } = _ => false;
+
+    /// <summary>Raised when a row is chosen; the picker closes itself afterwards.</summary>
+    [Parameter] public EventCallback<TItem> OnChosen { get; set; }
+
+    /// <summary>What the trigger shows when nothing is chosen.</summary>
+    [Parameter] public string Placeholder { get; set; } = "All";
+
+    [Parameter] public string SearchPlaceholder { get; set; } = "Search";
+    [Parameter] public string EmptyText { get; set; } = "Nothing matches.";
+    [Parameter] public string DataSlot { get; set; } = "picker";
+
+    private bool _open;
+    private string _needle = string.Empty;
+    private int _highlight;
+
+    /// <summary>The caller's rows filtered by the search field, which is the reference's behaviour.</summary>
+    private IReadOnlyList<TItem> Visible => string.IsNullOrWhiteSpace(_needle)
+        ? Items
+        : [.. Items.Where(item => NameOf(item).Contains(_needle, StringComparison.OrdinalIgnoreCase))];
+
+    private string TriggerLabel =>
+        Items.FirstOrDefault(IsSelected) is { } chosen ? NameOf(chosen) : Placeholder;
+
+    private void Toggle()
+    {
+        _open = !_open;
+        // The reference clears the needle on open, so the menu always starts showing everything.
+        _needle = string.Empty;
+        _highlight = 0;
+    }
+
+    private void OnNeedle(ChangeEventArgs args)
+    {
+        _needle = args.Value?.ToString() ?? string.Empty;
+        _highlight = 0;
+    }
+
+    private async Task ChooseAsync(TItem item)
+    {
+        _open = false;
+        await OnChosen.InvokeAsync(item);
+    }
+}

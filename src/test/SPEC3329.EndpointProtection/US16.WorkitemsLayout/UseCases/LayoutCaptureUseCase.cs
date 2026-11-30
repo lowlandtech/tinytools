@@ -70,6 +70,7 @@ public sealed class LayoutCaptureUseCase : IAsyncLifetime
         var listAfter = await list.BoundingBoxAsync() ?? throw new InvalidOperationException("The list column has no browser bounds after dragging.");
         Results["ListWidthBeforeDrag"] = listBefore.Width;
         Results["ListWidthAfterDrag"] = listAfter.Width;
+        Results["ListWidthIncreasedAfterDrag"] = listAfter.Width > listBefore.Width + 100;
         Results["SplitPercentAfterDrag"] = await splitter.GetAttributeAsync("aria-valuenow");
 
         handle = await splitter.BoundingBoxAsync() ?? throw new InvalidOperationException("The splitter has no bounds at the lower limit.");
@@ -104,6 +105,15 @@ public sealed class LayoutCaptureUseCase : IAsyncLifetime
         var path = Path.Combine(Path.GetTempPath(), "tinytools-workitems-layout.png");
         await page.ScreenshotAsync(new() { Path = path, FullPage = false });
         Results["Screenshot"] = path;
+
+        var search = page.Locator("[data-slot='search']");
+        await search.FillAsync("Template02");
+        await search.PressAsync("Enter");
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('[data-slot=search]')?.value === ''",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 3000 });
+        Results["SearchInputAfterEnter"] = await search.InputValueAsync();
     }
 
     public async ValueTask DisposeAsync()
