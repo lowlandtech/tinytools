@@ -84,6 +84,16 @@ public sealed class CrudJourneyUseCase : IAsyncLifetime
         // InputText commits its bound Value on change. Filling emits input, and leaving the
         // field commits that value before the disabled-until-valid submit button can be clicked.
         await nameInput.PressAsync("Tab");
+        // A template is content as well as a name, and the submit stays disabled until the
+        // content is provided - which is the fix under test in SPEC3354.
+        await page.Locator("[data-slot='create-content']").FillAsync("Hello ${Context.Model.Name}");
+        await page.Locator("[data-slot='create-content']").PressAsync("Tab");
+        // Validation compares the render with the version's expected text, so the journey
+        // supplies it: a version with no expectation can only report "not validatable".
+        await page.Locator("[data-slot='create-json']").FillAsync("{\"Name\":\"Ada\"}");
+        await page.Locator("[data-slot='create-json']").PressAsync("Tab");
+        await page.Locator("[data-slot='create-text']").FillAsync("Hello Ada");
+        await page.Locator("[data-slot='create-text']").PressAsync("Tab");
         await page.Locator("[data-slot='create-submit']").ClickAsync();
         await page.GetByText(name, new() { Exact = false }).First.WaitForAsync();
 
@@ -100,14 +110,19 @@ public sealed class CrudJourneyUseCase : IAsyncLifetime
         using var api = box.ApiClient();
         using var renderResponse = await api.PostAsJsonAsync(
             "/api/templates/render",
-            new { template = "Hello ${Context.Model.Name}", json = """{"Model":{"Name":"Ada"}}""" });
+            new { template = "Hello ${Context.Model.Name}", json = """{"Name":"Ada"}""" });
         Results["RenderOk"] = renderResponse.IsSuccessStatusCode;
         var rendered = await renderResponse.Content.ReadFromJsonAsync<RenderResult>();
         Results["RenderedOutput"] = rendered?.Output;
 
         // ── validate ────────────────────────────────────────────────────────────
+        // Capture the created version so a 500 can be reasoned about from the data, not guessed.
+        Results["VersionContent"] = afterCreate.First(t => t.Name == name).Versions.First().Content;
+        Results["VersionJson"] = afterCreate.First(t => t.Name == name).Versions.First().Json;
+        Results["VersionText"] = afterCreate.First(t => t.Name == name).Versions.First().Text;
         using var validResponse = await api.PostAsync($"/api/templates/versions/{versionId}/validate", null);
         Results["ValidateOk"] = validResponse.IsSuccessStatusCode;
+        Results["ValidateBody"] = await validResponse.Content.ReadAsStringAsync();
         var validation = await validResponse.Content.ReadFromJsonAsync<TemplateValidation>();
         Results["ValidatedState"] = validation?.Valid;
 

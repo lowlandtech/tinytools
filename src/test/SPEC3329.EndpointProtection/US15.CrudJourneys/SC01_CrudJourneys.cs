@@ -51,6 +51,11 @@ public sealed class SC01_CrudJourneys : IClassFixture<CrudJourneyUseCase>
     [Trait("UAC", "04"), Fact]
     public void UAC04_RenderProducesTheExpectedText() => useCase.Results["RenderedOutput"].Should().Be("Hello Ada");
 
+    [Then("the version json should be present")]
+    [Trait("UAC", "12"), Fact]
+    public void UAC12_VersionHasJson() => useCase.Results["VersionJson"]!.ToString().Should().Be("""{"Name":"Ada"}""");
+
+
     [Then("the validate ok flag should be true")]
     [Trait("UAC", "05"), Fact]
     public void UAC05_ValidateSucceeds() => useCase.Results["ValidateOk"].Should().Be(true);

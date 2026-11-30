@@ -7,6 +7,7 @@
 @implements IDisposable
 @inject ITemplateStore Store
 @inject TemplateEffects Effects
+@inject NavigationManager Navigation
 
 <PageTitle>Templates</PageTitle>
 
@@ -42,28 +43,76 @@
               data-slot="create-form"
               OnSubmit="CreateAsync">
         <DataAnnotationsValidator />
-        <label class="text-sm font-semibold text-foreground" for="new-template-name">New template</label>
+        <ValidationSummary data-slot="create-validation" />
+
+        @* A template is content, the data it renders against, and the expected text - not a name.
+           Collecting only the name created half-formed templates that looked complete. *@
+        <label class="text-sm font-semibold text-foreground" for="new-template-name">Name</label>
         <InputText id="new-template-name"
                    data-slot="create-name"
                    class="rounded border border-input bg-background p-2 text-sm text-foreground"
                    @bind-Value="_createModel.Name"
                    placeholder="Template name" />
+
+        <label class="text-sm font-semibold text-foreground" for="new-template-content">Content</label>
+        <InputTextArea id="new-template-content"
+                       data-slot="create-content"
+                       rows="4"
+                       class="rounded border border-input bg-background p-2 font-mono text-sm text-foreground"
+                       @bind-Value="_createModel.Content"
+                       placeholder="Hello ${Context.Model.Name}" />
+
+        <label class="text-sm font-semibold text-foreground" for="new-template-json">Data</label>
+        <InputTextArea id="new-template-json"
+                       data-slot="create-json"
+                       rows="3"
+                       class="rounded border border-input bg-background p-2 font-mono text-sm text-foreground"
+                       @bind-Value="_createModel.Json"
+                       placeholder='{"Name":"Ada"}' />
+
+        <label class="text-sm font-semibold text-foreground" for="new-template-text">Expected text</label>
+        <InputTextArea id="new-template-text"
+                       data-slot="create-text"
+                       rows="3"
+                       class="rounded border border-input bg-background p-2 font-mono text-sm text-foreground"
+                       @bind-Value="_createModel.Text"
+                       placeholder="Hello Ada" />
+
         <div class="flex items-center gap-2">
+            @* Disabled while a create is in flight, so a double click cannot queue a second one.
+               The server also receives an idempotency key: either guard alone can fail. *@
             <Button Variant="default" Size="sm"
-                    Disabled="@(string.IsNullOrWhiteSpace(_createModel.Name))"
+                    Disabled="@(_creating || string.IsNullOrWhiteSpace(_createModel.Name) || string.IsNullOrWhiteSpace(_createModel.Content))"
                     data-slot="create-submit"
+                    data-creating="@_creating"
                     OnClick="@CreateAsync">
-                Create
+                @(_creating ? "Creating…" : "Create")
             </Button>
             <Button Variant="outline" Size="sm" OnClick="@CancelCreate" data-slot="create-cancel">Cancel</Button>
         </div>
     </EditForm>
 }
 
-<DataGrid TItem="Template" Items="@Store.State.AllItems" EmptyText="No templates yet.">
+@*
+    Rows are now interactive. The grid exposes SelectedItemChanged, and a row is also double-click
+    target through RowTemplate: double-clicking did nothing before because the page bound neither,
+    so the list was a dead end - the only way to reach a template was to know the workspace URL.
+*@
+<DataGrid TItem="Template"
+          Items="@Store.State.AllItems"
+          EmptyText="No templates yet."
+          SelectionMode="DataGridSelectionMode.Single"
+          SelectedItemChanged="@OnSelectedTemplate">
     <Columns>
         <DataGridColumn TItem="Template" Property="Name" Title="Name" />
         <DataGridColumn TItem="Template" Property="Versions.Count" Title="Versions" />
+        <DataGridColumn TItem="Template" Title="Content">
+            @* A template without content is not usable, so the list says so rather than showing a
+               name that looks complete. *@
+            <Template>
+                @(HasContent(context) ? "Yes" : "No")
+            </Template>
+        </DataGridColumn>
         <DataGridColumn TItem="Template" Title="Active">
             <Template>@(context.IsActive ? "Yes" : "No")</Template>
         </DataGridColumn>
@@ -73,6 +122,7 @@
 @code {
     private string? _error;
     private readonly CreateTemplateModel _createModel = new();
+    private bool _creating;
 
     protected override async Task OnInitializedAsync()
     {
@@ -98,19 +148,44 @@
     /// </summary>
     private async Task CreateAsync()
     {
-        if (string.IsNullOrWhiteSpace(_createModel.Name)) return;
+        // Re-entry guard: the control is disabled while creating, and this rejects a duplicate call
+        // that arrives anyway, so a double click cannot produce two templates.
+        if (_creating || string.IsNullOrWhiteSpace(_createModel.Name)) return;
 
+        _creating = true;
         try
         {
-            await Effects.CreateTemplateAsync(Store, _createModel.Name.Trim());
+            await Effects.CreateTemplateAsync(Store, _createModel);
             _createModel.Name = string.Empty;
+            _createModel.Content = string.Empty;
+            _createModel.Text = string.Empty;
             _error = null;
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
             _error = $"The template could not be created: {exception.Message}";
         }
+        finally
+        {
+            _creating = false;
+        }
     }
+
+    /// <summary>
+    /// Opens a template when its row is chosen. Navigates to the workspace with the template
+    /// selected, because that is where its versions are editable.
+    /// </summary>
+    private void OnSelectedTemplate(Template? template)
+    {
+        if (template is null) return;
+        // Absolute: a relative target resolves against /templates and becomes
+        // /templates/templates/workspace, which is not a page.
+        Navigation.NavigateTo($"/templates/workspace?template={template.Id}");
+    }
+
+    /// <summary>A template is only usable when its active version carries content.</summary>
+    private static bool HasContent(Template template) =>
+        template.Versions.Any(version => !string.IsNullOrWhiteSpace(version.Content));
 
     private async Task LoadAsync()
     {

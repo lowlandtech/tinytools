@@ -163,6 +163,9 @@
 </SidebarProvider>
 
 @code {
+    /// <summary>The template a row click asked to open, taken from the query string.</summary>
+    [SupplyParameterFromQuery(Name = "template")] private Guid? TemplateId { get; set; }
+
     private string? _error;
     private bool _confirmDelete;
     private IReadOnlyList<TemplateTreeSlot> _roots = [];
@@ -186,6 +189,22 @@
         try
         {
             await Effects.LoadAsync(Store);
+
+            // A row click arrives here as ?template={id}. Select its first version so the editor
+            // opens on real content instead of an empty tree, which is what "double-click does
+            // nothing" looked like from the other side.
+            if (TemplateId is { } templateId)
+            {
+                var template = Store.State.AllItems.FirstOrDefault(t => t.Id == templateId);
+                var version = template?.Versions.FirstOrDefault();
+                if (version is not null)
+                {
+                    await Effects.SelectNodeAsync(
+                        Store,
+                        new TemplateSelectNode($"version:{version.Id}", version.Name, "version", version.Id));
+                }
+            }
+
             Rebuild();
             _error = null;
         }

@@ -26,11 +26,19 @@ public sealed class TemplateExecutor : ITemplateExecutor
     {
         var context = new ExecutionContext();
         using var document = JsonDocument.Parse(json);
-        if (Convert(document.RootElement) is Dictionary<string, object?> values)
-        {
-            foreach (var (key, value) in values)
-                context.Set(key, value);
-        }
+        if (Convert(document.RootElement) is not Dictionary<string, object?> values)
+            return context;
+
+        // The model is exposed twice, deliberately.
+        //
+        // Every documented example, every template in this repository and the editor's own
+        // placeholder address data as ${Context.Model.Name}. Setting only the root keys - which is
+        // what this used to do - meant that form resolved to nothing while ${Name} worked, so a
+        // correct template rendered as if its data were missing. The root keys stay because a
+        // template that uses ${Name} is equally valid and already shipped in the test suite.
+        context.Set("Model", values);
+        foreach (var (key, value) in values)
+            context.Set(key, value);
 
         return context;
     }

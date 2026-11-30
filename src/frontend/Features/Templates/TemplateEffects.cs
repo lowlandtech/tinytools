@@ -53,7 +53,15 @@ public sealed class TemplateEffects(ITemplateLibrary library)
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(action);
 
-        var template = await library.GetAsync(action.EntityId, ct);
+        // The action carries whichever node was clicked. When that node is a version, its EntityId
+        // is the version's id, and asking the library for a template with it returns null - so no
+        // versions load and the editor stays empty. That is why selecting a version did nothing.
+        // Resolve the owning template first, from the store the page already holds.
+        var templateId = action.NodeType == "version"
+            ? store.State.FindVersion(action.EntityId)?.TemplateId ?? action.EntityId
+            : action.EntityId;
+
+        var template = await library.GetAsync(templateId, ct);
         var versions = template?.Versions
             .OrderByDescending(version => version.Name, StringComparer.Ordinal)
             .ToList() ?? [];
@@ -93,15 +101,16 @@ public sealed class TemplateEffects(ITemplateLibrary library)
     /// what the library now holds rather than what the page hoped it created. A template with no
     /// version would be unopenable in the workspace, so the first version is created here.
     /// </summary>
-    public async Task CreateTemplateAsync(ITemplateStore store, string name, CancellationToken ct = default)
+    public async Task CreateTemplateAsync(ITemplateStore store, CreateTemplateModel model, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(store);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model.Name);
 
         var template = new Template
         {
             Id = Guid.NewGuid(),
-            Name = name,
+            Name = model.Name.Trim(),
             IsActive = true,
         };
 
@@ -110,9 +119,11 @@ public sealed class TemplateEffects(ITemplateLibrary library)
             Id = Guid.NewGuid(),
             TemplateId = template.Id,
             Name = "v1",
-            Content = string.Empty,
-            Json = "{}",
-            Text = string.Empty,
+            // The template is created whole. Empty content here was the defect: a template that
+            // looks complete in the list and renders nothing.
+            Content = model.Content,
+            Json = string.IsNullOrWhiteSpace(model.Json) ? "{}" : model.Json,
+            Text = model.Text,
             IsActive = true,
         });
 

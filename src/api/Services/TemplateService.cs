@@ -64,7 +64,18 @@ public sealed class TemplateService(TinyToolsDbContext database, ITemplateExecut
         if (version.Json is null || version.Text is null)
             throw new InvalidOperationException("The version carries no test JSON or expected text.");
 
-        var validation = executor.Validate(version.Content, version.Json, version.Text);
+        TemplateValidation validation;
+        try
+        {
+            validation = executor.Validate(version.Content, version.Json, version.Text);
+        }
+        catch (System.Text.Json.JsonException exception)
+        {
+            // The version's stored data is not JSON. That is a defect in the stored template, so it
+            // is refused with a named reason instead of surfacing as an unhandled 500.
+            throw new InvalidOperationException(
+                $"The version's data is not valid JSON: {exception.Message}", exception);
+        }
         version.IsValid = validation.Valid;
         await database.SaveChangesAsync(ct);
         return validation;
