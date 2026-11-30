@@ -37,6 +37,10 @@
     <PackageReference Include="LowlandTech.Core" Version="[2026.10.3-20261101231129]" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.9" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
+    <!-- Renders the OpenAPI document as a browsable page at the standalone host root.
+         Pinned to a version the restore sources actually serve; it is an API-documentation
+         dependency only, and it is mapped in Program.cs, never by the plugin. -->
+    <PackageReference Include="Scalar.AspNetCore" Version="2.16.4" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.9">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

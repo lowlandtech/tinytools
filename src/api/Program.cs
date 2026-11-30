@@ -5,6 +5,7 @@ using LowlandTech.TinyTools.Api.Services;
 using LowlandTech.TinyTools.Core.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,8 +46,24 @@ app.UseMiddleware<StoreBreakerMiddleware>();
 app.UseStatusCodePages();
 app.UseAuthorization();
 
+// The OpenAPI document and the page that renders it share one gate, deliberately: Scalar pointed
+// at a document that does not exist renders an empty shell, which is worse than no page because it
+// looks like a broken API. Both are development-only until someone decides a public host may
+// advertise its whole surface, which is a deployment-security choice rather than a code change.
+//
+// The page is mapped here, in the standalone host, and never in TinyToolsApiPlugin: when this
+// package is composed, the host owns "/" for its own UI (the backend maps MapFallbackToFile
+// "index.html"), so a plugin that claimed the root would break the application it joined.
 if (app.Environment.IsDevelopment())
+{
     app.MapOpenApi();
+    app.MapScalarApiReference("/", options =>
+    {
+        options
+            .WithTitle("LowlandTech TinyTools template API")
+            .WithOpenApiRoutePattern("/openapi/{documentName}.json");
+    });
+}
 
 app.MapTemplateEndpoints();
 
