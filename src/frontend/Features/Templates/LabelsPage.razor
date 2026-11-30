@@ -98,20 +98,8 @@
     <div class="wi-body">
         @if (_groups.Count == 0)
         {
-            @* The reference's empty state: a diagram of the model, then the sentence that explains it. *@
+            @* The empty state says what the model is, in words. The reference's flow diagram restated it. *@
             <div class="wi-empty" data-slot="labels-empty" style="align-items:center;text-align:center;padding:60px 24px">
-                <div class="wi-flow" style="display:flex;align-items:center;gap:12px;margin-bottom:28px">
-                    <div class="wi-flow-node">⌃ Group</div>
-                    <span>→</span>
-                    <div class="wi-flow-node">
-                        <span class="wi-chip" data-slot="flow-label">label 1</span>
-                        <span class="wi-chip">label 2</span>
-                        <span class="wi-chip">•••</span>
-                    </div>
-                    <span>→</span>
-                    <div class="wi-flow-node">⌃ Next</div>
-                </div>
-                <div class="wi-weight" style="text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px">repeat</div>
                 <h3 style="margin:0 0 8px">No labels in this workspace yet.</h3>
                 <p class="wi-weight" style="margin:0 0 6px">group → labels → next group</p>
                 <p class="wi-weight" style="margin:0 auto 18px;max-width:520px">
