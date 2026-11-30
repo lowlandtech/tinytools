@@ -331,6 +331,7 @@
         {
             await Effects.LoadAsync(Store);
             BuildCatalogue();
+            await VersionEffects.LoadAsync(VersionStore);
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
