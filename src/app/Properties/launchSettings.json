@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "LowlandTech.TinyTools.App": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:55123;http://localhost:55124"
+    }
+  }
+}

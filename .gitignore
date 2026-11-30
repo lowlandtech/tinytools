@@ -461,3 +461,5 @@ $RECYCLE.BIN/
 
 # VSIX containers are build output; the project and its manifest are the source.
 *.vsix
+/src/api/tinytools.db-shm
+/src/api/tinytools.db-wal

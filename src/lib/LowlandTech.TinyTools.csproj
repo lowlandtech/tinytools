@@ -53,11 +53,17 @@
   <PropertyGroup>
     <RestoreIgnoreFailedSources>true</RestoreIgnoreFailedSources>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="bin\**" />
+    <Compile Remove="output\**" />
+    <EmbeddedResource Remove="bin\**" />
+    <EmbeddedResource Remove="output\**" />
+    <None Remove="bin\**" />
+    <None Remove="output\**" />
+  </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="output\**" />
-    <EmbeddedResource Remove="output\**" />
-    <None Remove="output\**" />
+    <None Remove="LowlandTech.TinyTools.csproj.DotSettings" />
   </ItemGroup>
 
   <ItemGroup>
@@ -67,6 +73,7 @@
     <None Include="Build\LowlandTech.TinyTools.targets" Pack="true" PackagePath="buildTransitive\" />
     <None Include="Build\LowlandTech.TinyTools.targets" Pack="true" PackagePath="build\" />
     <None Include="..\build\bin\$(Configuration)\net10.0\LowlandTech.TinyTools.Build.dll" Pack="true" PackagePath="buildTransitive\tools\" Visible="false" />
+    <None Remove="bin\Debug\net10.0\LowlandTech.TinyTools.dll" />
     <None Include="bin\$(Configuration)\net10.0\LowlandTech.TinyTools.dll" Pack="true" PackagePath="buildTransitive\tools\" Visible="false" />
   </ItemGroup>
 
@@ -100,9 +107,7 @@
     built explicitly before the package is generated.
   -->
   <Target Name="BuildTemplateTaskBeforePack" BeforeTargets="GenerateNuspec">
-    <MSBuild Projects="..\build\LowlandTech.TinyTools.Build.csproj"
-             Targets="Restore;Build"
-             Properties="Configuration=$(Configuration);NoBuild=false" />
+    <MSBuild Projects="..\build\LowlandTech.TinyTools.Build.csproj" Targets="Restore;Build" Properties="Configuration=$(Configuration);NoBuild=false" />
   </Target>
 
   <ItemGroup>
