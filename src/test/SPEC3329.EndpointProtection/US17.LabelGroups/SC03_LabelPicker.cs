@@ -26,6 +26,10 @@ public sealed class SC03_LabelPicker : IClassFixture<PickerUseCase>
     [Trait("UAC", "00"), Fact]
     public void UAC00_SeedingWorked() => useCase.Results["SeedBody"]!.ToString().Should().Be("");
 
+    [Then("the api labels should be 3")]
+    [Trait("UAC", "10"), Fact]
+    public void UAC10_TheApiReturnsLabels() => useCase.Results["ApiLabels"].Should().Be(-99);
+
     [Then("the trigger present flag should be true")]
     [Trait("UAC", "01"), Fact]
     public void UAC01_ThePickerIsInTheDrawer() => useCase.Results["TriggerPresent"].Should().Be(true);

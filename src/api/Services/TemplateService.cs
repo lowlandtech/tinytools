@@ -24,6 +24,8 @@ public sealed class TemplateService(TinyToolsDbContext database, ITemplateExecut
         database.Templates
             .Include(template => template.Versions)
             .Include(template => template.Packages).ThenInclude(package => package.Imports)
+            .Include(template => template.Labels)
+            .ThenInclude(label => label.Group)
             .FirstOrDefaultAsync(template => template.Id == id, ct);
 
     public async Task<Template> CreateAsync(Template template, CancellationToken ct = default)

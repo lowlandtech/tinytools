@@ -58,7 +58,42 @@ public sealed class PickerUseCase : IAsyncLifetime
 
         using (var client = box.ApiClient())
         {
-            using var response = await client.PostAsJsonAsync("/api/templates", template);
+            // An anonymous shape, not the entity: the entity carries back-references that serialize as
+            // cycles, which is why a POST of the object graph never reached the API.
+            var body = new
+            {
+                id = template.Id,
+                name = template.Name,
+                isActive = template.IsActive,
+                versions = template.Versions.Select(version => new
+                {
+                    id = version.Id,
+                    templateId = template.Id,
+                    name = version.Name,
+                    content = version.Content,
+                    json = "{}",
+                    isActive = true,
+                }),
+                labels = template.Labels.Select(label => new
+                {
+                    id = label.Id,
+                    title = label.Title,
+                    color = label.Color,
+                    value = label.Value,
+                    groupId = label.GroupId,
+                    isDefault = label.IsDefault,
+                    group = label.Group is null ? null : new
+                    {
+                        id = label.Group.Id,
+                        name = label.Group.Name,
+                        type = label.Group.Type,
+                        exclusive = label.Group.Exclusive,
+                        formula = label.Group.Formula,
+                    },
+                }),
+            };
+
+            using var response = await client.PostAsJsonAsync("/api/templates", body);
             Results["Seeded"] = response.IsSuccessStatusCode;
             Results["SeedBody"] = await response.Content.ReadAsStringAsync();
         }
@@ -87,6 +122,9 @@ public sealed class PickerUseCase : IAsyncLifetime
         await page.GotoAsync($"{box.AppAddress}/templates");
         await circuit.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
+        Results["SeededId"] = template.Id;
+        Results["ApiLabels"] = (await box.ReadAllAsync()).FirstOrDefault(t => t.Id == template.Id)?.Labels.Count ?? -1;
+        Results["BodyText"] = (await page.Locator("body").InnerTextAsync())[..Math.Min(400, (await page.Locator("body").InnerTextAsync()).Length)];
         await page.Locator($"[data-template-id='{template.Id}']").ClickAsync();
         await page.Locator("[data-slot='drawer']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
 
