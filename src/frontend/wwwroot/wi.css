@@ -203,3 +203,9 @@
    so the ported geometry works standalone: a full-height flex row, and a drawer that is a column. */
 .wi-root{display:flex;flex-direction:column;height:100%;min-height:0}
 .wi-root-row{flex:1 1 auto;min-height:0;min-width:0;display:flex}
+.wi-root-row[data-split="true"] .wi-list-col{flex:0 0 var(--wi-list-size,62%);width:var(--wi-list-size,62%)}
+.wi-root-row[data-split="true"] .wi-drawer{flex:1 1 0;width:auto;max-width:none}
+.wi-root-row[data-split="false"] .wi-splitter{display:none}
+.wi-splitter{touch-action:none;user-select:none}
+.wi-splitter:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.wi-splitter.is-dragging{background:var(--dsw-alias-brand-primary);opacity:.55}

@@ -2,12 +2,15 @@
 @page "/templates/workspace"
 @rendermode InteractiveServer
 @attribute [LowlandTech.Plugins.PluginSurface("TemplatesPage", Label = "Templates", Order = 30, ShowInNav = true)]
+@using System.Globalization
 @using LowlandTech.TinyTools.Core.Abstractions
 @using LowlandTech.TinyTools.Core.Entities
 @using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace
-@implements IDisposable
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
 @inject TemplatesWorkspaceStore Store
 @inject TemplatesWorkspaceStore.Effects Effects
+@inject IJSRuntime JS
 
 @*
     The templates workspace, laid out as the DSH workitems manager is: a fixed command bar, a paged
@@ -20,8 +23,8 @@
 <PageTitle>Templates</PageTitle>
 
 <div class="wi-root">
-    <div class="wi-root-row" data-split="@(Store.State.Selected is not null)">
-        <div class="wi-list-col" data-slot="list-col">
+    <div class="wi-root-row" data-split="@SplitAttribute" style="@SplitterStyle" @ref="_rootRow">
+        <div class="wi-list-col" data-slot="list-col" @ref="_listColumn">
 
             @* ── command bar ─────────────────────────────────────────────── *@
             <div class="wi-toolbar-fixed">
@@ -127,9 +130,9 @@
 
         @* ── splitter ───────────────────────────────────────────────────── *@
         <div class="wi-splitter" data-slot="splitter"
-             @onmousedown="BeginSplit"
-             @onmousemove="MoveSplit"
-             @onmouseup="EndSplit"></div>
+             role="separator" aria-label="Resize template list" aria-orientation="vertical"
+             aria-valuemin="25" aria-valuemax="80" aria-valuenow="@SplitValue" tabindex="0"
+             @onkeydown="OnSplitterKeyDown" @ref="_splitter"></div>
 
         @* ── right drawer ───────────────────────────────────────────────── *@
         @if (Store.State.Selected is { } selected)
@@ -223,14 +226,33 @@
     private string _newContent = string.Empty;
     private string _newJson = "{}";
     private string _newText = string.Empty;
-    private bool _splitting;
-    private double _splitStartX;
-    private double _splitStartPercent;
+    private ElementReference _rootRow;
+    private ElementReference _listColumn;
+    private ElementReference _splitter;
+    private IJSObjectReference? _splitterModule;
+    private DotNetObjectReference<TemplatesWorkspace>? _splitterCallback;
+    private bool _splitterAttached;
+
+    private string SplitValue => Store.State.SplitPercent.ToString("0.##", CultureInfo.InvariantCulture);
+    private string SplitterStyle => $"--wi-list-size:{SplitValue}%";
+    private string SplitAttribute => Store.State.Selected is null ? "false" : "true";
 
     protected override async Task OnInitializedAsync()
     {
         Store.Changed += OnStoreChanged;
         await Effects.LoadAsync(Store);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_splitterAttached)
+        {
+            _splitterModule ??= await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/LowlandTech.TinyTools.Frontend/wi-splitter.js");
+            _splitterCallback ??= DotNetObjectReference.Create(this);
+            await _splitterModule.InvokeVoidAsync("attach", _rootRow, _splitter, _listColumn, _splitterCallback);
+            _splitterAttached = true;
+        }
     }
 
     private void OnStoreChanged() => InvokeAsync(StateHasChanged);
@@ -245,26 +267,23 @@
     private static string GroupOf(Template template) =>
         template.Labels.FirstOrDefault(label => !string.IsNullOrEmpty(label.Group))?.Group ?? "Ungrouped";
 
-    private void BeginSplit(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
+    private void OnSplitterKeyDown(KeyboardEventArgs args)
     {
-        _splitting = true;
-        _splitStartX = args.ClientX;
-        _splitStartPercent = Store.State.SplitPercent;
+        var change = args.Key switch
+        {
+            "ArrowLeft" => -2,
+            "ArrowRight" => 2,
+            _ => 0,
+        };
+        if (change != 0) Store.Dispatch(new WorkspaceSplitChanged(Store.State.SplitPercent + change));
     }
 
-    private void MoveSplit(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
+    [JSInvokable("OnSplitChanged")]
+    public Task OnSplitChanged(double percent)
     {
-        if (!_splitting) return;
-
-        // The splitter is a percentage of the list column, so the drag is measured against the
-        // window width rather than guessed.
-        var delta = (args.ClientX - _splitStartX) / Math.Max(1, _windowWidth) * 100;
-        Store.Dispatch(new WorkspaceSplitChanged(_splitStartPercent + delta));
+        Store.Dispatch(new WorkspaceSplitChanged(percent));
+        return Task.CompletedTask;
     }
-
-    private void EndSplit(Microsoft.AspNetCore.Components.Web.MouseEventArgs args) => _splitting = false;
-
-    private int _windowWidth = 1200;
 
     private async Task AddLabelAsync()
     {
@@ -299,5 +318,19 @@
         }
     }
 
-    public void Dispose() => Store.Changed -= OnStoreChanged;
+    public async ValueTask DisposeAsync()
+    {
+        Store.Changed -= OnStoreChanged;
+        _splitterCallback?.Dispose();
+        if (_splitterModule is null) return;
+        try
+        {
+            await _splitterModule.InvokeVoidAsync("detach", _splitter);
+            await _splitterModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The interactive circuit may already be gone during navigation or host shutdown.
+        }
+    }
 }
