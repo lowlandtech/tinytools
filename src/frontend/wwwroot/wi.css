@@ -232,3 +232,7 @@
 /* The menus must sit above their backdrop to stay clickable. */
 .wi-picker-menu{z-index:40}
 .wi-cmd-menu{z-index:40}
+
+/* The toolbar holds the command bar, so it must stack above the dismissal backdrop that sits at the page root
+   beside it. Without this the backdrop covers the very control that opened the menu. */
+.wi-toolbar-fixed{position:relative;z-index:41}

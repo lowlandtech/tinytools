@@ -19,6 +19,13 @@
 <PageTitle>Labels</PageTitle>
 
 <div class="wi-root">
+    @if (_menuOpen)
+    {
+        @* The outside press. It is a sibling of the toolbar, not a child of the command bar, so the bar can
+           stack above it and stay clickable while the menu is open. *@
+        <div class="wi-cmd-backdrop" data-slot="label-menu-backdrop" @onclick="() => _menuOpen = false"></div>
+    }
+
     <div class="wi-toolbar-fixed">
         <div class="wi-toolbar">
             <span class="wi-pane-title" style="margin-right:8px">Labels</span>
@@ -29,13 +36,17 @@
         </div>
 
         <div class="wi-cmd" style="max-width:none">
-            <div class="wi-cmd-field" @onfocusout="OnCommandFocusOut">
+            <div class="wi-cmd-field">
+                @* The scope names the group new labels join. It is the selection, so it reads as one. *@
                 <button class="wi-cmd-caret" data-slot="scope"
                         aria-expanded="@(_menuOpen ? "true" : "false")"
                         @onclick="() => _menuOpen = !_menuOpen"
-                        @onkeydown="OnCommandKeyDown">Search</button>
-                <input class="wi-input wi-cmd-input" data-slot="label-search" placeholder="Search labels"
-                       value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" />
+                        @onkeydown="OnCommandKeyDown">@SelectedGroupName</button>
+                <input class="wi-input wi-cmd-input" data-slot="label-search"
+                       placeholder="@QuickAddPlaceholder"
+                       value="@_search"
+                       @oninput="e => _search = e.Value?.ToString() ?? string.Empty"
+                       @onkeydown="OnSearchKeyDown" />
             </div>
 
             @if (_menuOpen)
@@ -49,16 +60,34 @@
                     <button class="wi-cmd-row" data-slot="menu-new-group" @onclick="CreateGroupAsync">
                         <span class="wi-cmd-row-name">New group</span>
                     </button>
-                    @* Disabled with its reason shown: a label needs a group, and hiding that is worse
-                       than saying it. *@
+
+                    @* The groups, filtered by what has been typed. Choosing one sets where a new label goes. *@
+                    @foreach (var group in FilteredGroups)
+                    {
+                        <button class="wi-cmd-row" data-slot="menu-group"
+                                data-group-option="@group.Id"
+                                @onclick="() => SelectGroup(group)">
+                            <span class="wi-cmd-row-name">@group.Name</span>
+                            <span class="wi-cmd-row-meta">@group.Type</span>
+                            @if (group.Id == _selectedGroupId)
+                            {
+                                <span class="wi-cmd-check">✓</span>
+                            }
+                        </button>
+                    }
+
                     <button class="wi-cmd-row" data-slot="menu-new-label"
-                            disabled="@(_groups.Count == 0)"
-                            @onclick="() => { if (_groups.Count > 0) CreateLabel(_groups[0].Id); }">
+                            disabled="@(_selectedGroupId is null)"
+                            @onclick="QuickAddCurrentInputAsync">
                         <span class="wi-cmd-row-name">New label</span>
-                        @if (_groups.Count == 0)
+                        @if (_selectedGroupId is null)
                         {
                             <span style="flex:1"></span>
                             <span class="wi-weight">Select a group first</span>
+                        }
+                        else
+                        {
+                            <span class="wi-cmd-kbd">Enter</span>
                         }
                     </button>
                 </div>
@@ -127,11 +156,14 @@
                                     <option value="@type" selected="@(group.Type == type)">@type</option>
                                 }
                             </select>
-                            <label class="wi-toggle" data-slot="group-exclusive-toggle">
-                                <input type="checkbox" checked="@group.Exclusive"
-                                       @onchange="e => SetGroupExclusive(group, e.Value is true)" />
-                                <span>Exclusive</span>
-                            </label>
+                            @* The reference's own switch: a track and a knob, checked through aria. *@
+                            <button type="button" class="wi-toggle" role="switch"
+                                    data-slot="group-exclusive-toggle"
+                                    aria-checked="@(group.Exclusive ? "true" : "false")"
+                                    @onclick="() => SetGroupExclusive(group, !group.Exclusive)">
+                                <span class="wi-toggle-track"><span class="wi-toggle-knob"></span></span>
+                                <span class="wi-toggle-label">Exclusive</span>
+                            </button>
                             <span class="wi-side-label">Formula</span>
                             <select class="wi-select" data-slot="group-formula-select" style="max-width:220px"
                                     @onchange="e => SetGroupFormula(group, e.Value?.ToString())">
@@ -161,8 +193,7 @@
                             </div>
                         }
 
-                        <button class="wi-btn" data-slot="add-label" style="margin-top:10px"
-                                @onclick="() => CreateLabel(group.Id)">New label</button>
+
                     }
                 </div>
             }
@@ -176,6 +207,7 @@
     private HashSet<Guid> _collapsed = [];
     private string _search = string.Empty;
     private bool _menuOpen;
+    private Guid? _selectedGroupId;
     private string? _error;
 
     private static readonly string[] LabelGroupTypes = ["Points", "Qty", "Kind"];
@@ -221,13 +253,56 @@
         if (string.Equals(args.Key, "Escape", StringComparison.OrdinalIgnoreCase)) _menuOpen = false;
     }
 
+    /// <summary>The name shown as the scope: the group a new label will join.</summary>
+    private string SelectedGroupName =>
+        _groups.FirstOrDefault(group => group.Id == _selectedGroupId)?.Name ?? "No group";
+
     /// <summary>
-    /// Closes the menu when focus leaves the command bar, which is what an outside press does.
-    ///
-    /// The reference filters a document pointerdown for the same effect. Choosing a row keeps focus inside the
-    /// menu, so a choice still completes.
+    /// What the input is for. It reads as an invitation to the action, because the input now does two things:
+    /// it filters the list and it takes a new label's name.
     /// </summary>
-    private void OnCommandFocusOut(FocusEventArgs args) => _menuOpen = false;
+    private string QuickAddPlaceholder =>
+        _selectedGroupId is null ? "Search labels" : "Search, or type a name and press Enter";
+
+    /// <summary>The groups the menu offers, filtered by the same text that filters the list.</summary>
+    private IReadOnlyList<TemplateLabelGroup> FilteredGroups => string.IsNullOrWhiteSpace(_search)
+        ? _groups
+        : [.. _groups.Where(group => group.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))];
+
+    /// <summary>
+    /// Enter adds what has been typed as a label in the selected group.
+    ///
+    /// This is the quick-add path: no dialog, because the reference's flow is to type a name and press Enter.
+    /// With nothing typed it does nothing, so Enter never creates a blank label.
+    /// </summary>
+    private async Task OnSearchKeyDown(KeyboardEventArgs args)
+    {
+        if (!string.Equals(args.Key, "Enter", StringComparison.OrdinalIgnoreCase)) return;
+
+        await QuickAddCurrentInputAsync();
+    }
+
+    private async Task QuickAddCurrentInputAsync()
+    {
+        var title = _search.Trim();
+
+        if (title.Length == 0 || _selectedGroupId is not { } groupId) return;
+
+        CreateLabel(groupId, title);
+
+        // The typing was the label; leaving it in the field would read as a filter that matches only the
+        // new label, which is not what the action was.
+        _search = string.Empty;
+        _menuOpen = false;
+
+        await Task.CompletedTask;
+    }
+
+    private void SelectGroup(TemplateLabelGroup group)
+    {
+        _selectedGroupId = group.Id;
+        _menuOpen = false;
+    }
 
     private void ToggleCollapsed(Guid groupId)
     {
@@ -247,16 +322,18 @@
         };
 
         _groups = [.. _groups, group];
+        // A group exists to hold labels, so creating one selects it: the next thing typed is a label.
+        _selectedGroupId = group.Id;
         await Task.CompletedTask;
     }
 
-    private void CreateLabel(Guid groupId)
+    private void CreateLabel(Guid groupId, string? title = null)
     {
         var group = _groups.FirstOrDefault(g => g.Id == groupId);
         var label = new TemplateLabel
         {
             Id = Guid.NewGuid(),
-            Title = $"Label {_labels.Count + 1}",
+            Title = string.IsNullOrWhiteSpace(title) ? $"Label {_labels.Count + 1}" : title.Trim(),
             Color = LabelPalette[_labels.Count % LabelPalette.Length],
             Value = 1,
             GroupId = groupId,
