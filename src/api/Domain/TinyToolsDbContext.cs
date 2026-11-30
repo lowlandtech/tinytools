@@ -15,6 +15,7 @@ public sealed class TinyToolsDbContext(DbContextOptions<TinyToolsDbContext> opti
     public DbSet<Template> Templates => Set<Template>();
     public DbSet<TemplateVersion> TemplateVersions => Set<TemplateVersion>();
     public DbSet<TemplatePackage> Packages => Set<TemplatePackage>();
+    public DbSet<TemplateLabel> TemplateLabels => Set<TemplateLabel>();
     public DbSet<TemplateImport> Imports => Set<TemplateImport>();
     public DbSet<StepIntent> StepIntents => Set<StepIntent>();
     public DbSet<TemplateFlow> TemplateFlows => Set<TemplateFlow>();

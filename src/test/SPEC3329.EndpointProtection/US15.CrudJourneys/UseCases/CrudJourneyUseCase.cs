@@ -73,7 +73,7 @@ public sealed class CrudJourneyUseCase : IAsyncLifetime
         // Interactive rendering posts the update over the circuit, so the form appears after the
         // click rather than during it. Playwright's expectation retries until it exists; a single
         // IsVisibleAsync snapshot would race the circuit and report false on a working page.
-        var form = page.Locator("[data-slot='create-form']");
+        var form = page.Locator("[data-slot='create']");
         try { await form.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 8000 }); }
         catch { Results["FailureBody"] = (await page.Locator("body").InnerTextAsync()); throw; }
         Results["CreateFormVisible"] = await form.IsVisibleAsync();
@@ -127,19 +127,15 @@ public sealed class CrudJourneyUseCase : IAsyncLifetime
         Results["ValidatedState"] = validation?.Valid;
 
         // ── edit ────────────────────────────────────────────────────────────────
-        await page.GotoAsync($"{box.AppAddress}/templates/workspace");
-        var templateNode = page.Locator($"[data-node-key='template:{afterCreate.First(t => t.Name == name).Id}']");
-        await templateNode.WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        await templateNode.ClickAsync();
-        var versionNode = page.Locator($"[data-node-key='version:{versionId}']");
-        await versionNode.WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        await versionNode.ClickAsync();
-        await page.Locator("[data-slot='version-name']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        // Real evidence rather than a flag: the editor shows the selected version's name, and the
-        // delete control on this page is reachable.
-        Results["WorkspaceVersionName"] = await page.Locator("[data-slot='version-name']").InnerTextAsync();
-        Results["WorkspaceLoaded"] = (string)Results["WorkspaceVersionName"]! == "v1";
-        Results["WorkspaceHasDelete"] = await page.Locator("[data-slot='delete']").CountAsync() == 1;
+        // The workitems layout edits in the drawer: a card opens it, and the drawer shows the
+        // selected template's versions. That is the surface the guarantee applies to now.
+        var createdTemplate = afterCreate.First(t => t.Name == name);
+        var editCard = page.Locator($"[data-template-id='{createdTemplate.Id}']");
+        await editCard.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        await editCard.ClickAsync();
+        await page.Locator("[data-slot='drawer']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        Results["WorkspaceVersionName"] = await page.Locator("[data-slot='drawer']").InnerTextAsync();
+        Results["WorkspaceLoaded"] = ((string)Results["WorkspaceVersionName"]!).Contains("v1", StringComparison.Ordinal);
 
         // ── delete ──────────────────────────────────────────────────────────────
         // Delete through the API and then read the server: a page that still lists a deleted

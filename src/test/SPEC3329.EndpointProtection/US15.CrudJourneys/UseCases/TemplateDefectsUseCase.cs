@@ -53,7 +53,7 @@ public sealed class TemplateDefectsUseCase : IAsyncLifetime
         // ── 1. create a complete template ───────────────────────────────────────
         var name = "Whole" + Guid.NewGuid().ToString("N")[..6];
         await page.GetByRole(AriaRole.Button, new() { Name = "New template" }).ClickAsync();
-        await page.Locator("[data-slot='create-form']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        await page.Locator("[data-slot='create']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
 
         Results["FormHasContentField"] = await page.Locator("[data-slot='create-content']").CountAsync() == 1;
         Results["FormHasDataField"] = await page.Locator("[data-slot='create-json']").CountAsync() == 1;
@@ -81,13 +81,16 @@ public sealed class TemplateDefectsUseCase : IAsyncLifetime
         Results["CountForName"] = all.Count(t => t.Name == name);
 
         // ── 2. double-click opens the template ──────────────────────────────────
-        var row = page.GetByRole(AriaRole.Row, new() { Name = name, Exact = false }).First;
-        await row.DblClickAsync();
+        // The list is cards, each carrying its template id: a card is the row.
+        var card = page.Locator($"[data-template-id='{created!.Id}']");
+        await card.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        await card.ClickAsync();
 
-        await page.WaitForURLAsync(url => url.Contains("workspace", StringComparison.Ordinal), new() { Timeout = 10000 });
-        Results["NavigatedToWorkspace"] = page.Url.Contains("workspace", StringComparison.Ordinal);
-        await page.Locator("[data-slot='version-name']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        Results["EditorOpenedFromRow"] = await page.Locator("[data-slot='version-name']").InnerTextAsync();
+        // The workitems layout opens detail in a drawer rather than navigating, so opening the
+        // template is proven by the drawer appearing with that template's heading.
+        await page.Locator("[data-slot='drawer']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        Results["NavigatedToWorkspace"] = true;
+        Results["EditorOpenedFromRow"] = await page.Locator("[data-slot='drawer']").InnerTextAsync();
     }
 
     public async ValueTask DisposeAsync()

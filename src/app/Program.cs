@@ -26,6 +26,10 @@ builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(apiBaseAd
 builder.Services.AddScoped<ITemplateLibrary, HttpTemplateLibrary>();
 builder.Services.AddScoped<TemplateEffects>();
 builder.Services.AddScoped<TemplateSessionStore>();
+// The workitems-style workspace keeps its own store and effects: one store per surface, so
+// the two pages cannot fight over shared state.
+builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Templates.Workspace.TemplatesWorkspaceStore>();
+builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Templates.Workspace.TemplatesWorkspaceStore.Effects>();
 // The package page resolves the seam; the host maps it onto its own store so both names share one instance.
 builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Templates.ITemplateStore>(services => services.GetRequiredService<TemplateSessionStore>());
 
@@ -44,7 +48,7 @@ app.UseAntiforgery();
 // zero-length body - the pages existed but were never registered as endpoints.
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
-    .AddAdditionalAssemblies(typeof(TemplatesPage).Assembly);
+    .AddAdditionalAssemblies(typeof(TemplatesWorkspace).Assembly);
 
 await app.RunAsync();
 

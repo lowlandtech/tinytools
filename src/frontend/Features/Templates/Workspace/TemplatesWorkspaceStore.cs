@@ -1,0 +1,110 @@
+using LowlandTech.TinyTools.Core.Abstractions;
+using LowlandTech.TinyTools.Core.Entities;
+
+namespace LowlandTech.TinyTools.Frontend.Features.Templates.Workspace;
+
+/// <summary>
+/// The store of the workitems-style workspace.
+///
+/// The store owns the state and raises <see cref="Changed"/> after every dispatch, which is the one
+/// notification path the page subscribes to. It deliberately holds no copy of the state in a field a
+/// component could mutate: the only way to change it is to dispatch.
+/// </summary>
+public sealed class TemplatesWorkspaceStore
+{
+    public TemplatesWorkspaceState State { get; private set; } = new();
+
+    /// <summary>Raised after an action changed the state, so a view can re-render.</summary>
+    public event Action? Changed;
+
+    public void Dispatch(object action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        State = TemplatesWorkspaceReducer.Reduce(State, action);
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The side of the workspace that talks to the server.
+    ///
+    /// Kept on the store rather than in the page so a test can drive the same effects without a
+    /// component, and so the page has no network code of its own.
+    /// </summary>
+    public sealed class Effects(ITemplateLibrary library)
+    {
+        public async Task LoadAsync(TemplatesWorkspaceStore store, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+
+            try
+            {
+                var templates = await library.ListAsync(ct);
+                var labels = templates
+                    .SelectMany(template => template.Labels)
+                    .GroupBy(label => label.Id)
+                    .Select(group => group.First())
+                    .ToList();
+
+                store.Dispatch(new WorkspaceLoaded(templates, labels));
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+            {
+                store.Dispatch(new WorkspaceFailed(exception.Message));
+            }
+        }
+
+        /// <summary>
+        /// Creates a template with one empty version and reloads.
+        ///
+        /// The server is the authority: the workspace reloads after the call, so the list shows what
+        /// the library holds rather than what the page hoped it created.
+        /// </summary>
+        public async Task CreateAsync(
+            TemplatesWorkspaceStore store, string name, string content, string json, string text,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+            var template = new Template { Id = Guid.NewGuid(), Name = name.Trim(), IsActive = true };
+            template.Versions.Add(new TemplateVersion
+            {
+                Id = Guid.NewGuid(),
+                TemplateId = template.Id,
+                Name = "v1",
+                Content = content,
+                Json = string.IsNullOrWhiteSpace(json) ? "{}" : json,
+                Text = text,
+                IsActive = true,
+            });
+
+            await library.CreateAsync(template, ct);
+            await LoadAsync(store, ct);
+        }
+
+        /// <summary>Attaches a label to the selected template and persists the template.</summary>
+        public async Task AddLabelAsync(
+            TemplatesWorkspaceStore store, TemplateLabel label, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentNullException.ThrowIfNull(label);
+
+            store.Dispatch(new WorkspaceLabelAdded(label));
+
+            if (store.State.Selected is { } template)
+                await library.UpdateAsync(template, ct);
+        }
+
+        /// <summary>Detaches a label from the selected template and persists the template.</summary>
+        public async Task RemoveLabelAsync(
+            TemplatesWorkspaceStore store, Guid labelId, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+
+            store.Dispatch(new WorkspaceLabelRemoved(labelId));
+
+            if (store.State.Selected is { } template)
+                await library.UpdateAsync(template, ct);
+        }
+    }
+}

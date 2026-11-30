@@ -33,7 +33,16 @@ public sealed class WorkspaceHarness : IDisposable
         context.Services.AddSingleton<ITemplateLibrary>(Library);
         context.Services.AddSingleton<ITemplateStore>(Store);
         context.Services.AddSingleton(new TemplateEffects(Library));
+
+        // The page under test is the workitems-style workspace, which owns its own store and
+        // effects. Registering them here keeps the harness aligned with the page that exists rather
+        // than the one it replaced.
+        context.Services.AddSingleton(WorkspaceStore);
+        context.Services.AddSingleton(new LowlandTech.TinyTools.Frontend.Features.Templates.Workspace.TemplatesWorkspaceStore.Effects(Library));
     }
+
+    /// <summary>The workspace store, shared with the rendered page.</summary>
+    public LowlandTech.TinyTools.Frontend.Features.Templates.Workspace.TemplatesWorkspaceStore WorkspaceStore { get; } = new();
 
     public ITemplateStore Store { get; }
 
@@ -43,17 +52,17 @@ public sealed class WorkspaceHarness : IDisposable
     /// Renders the workspace with the store already holding its data, so the first render is
     /// complete on return and a test can assert immediately.
     /// </summary>
-    public IRenderedComponent<TemplatesPage> RenderTemplatesPage()
+    public IRenderedComponent<TemplatesWorkspace> RenderTemplatesWorkspace()
     {
         Seed();
-        return context.Render<TemplatesPage>();
+        return context.Render<TemplatesWorkspace>();
     }
 
     /// <summary>Renders the workspace editor with a selected version.</summary>
-    public IRenderedComponent<TemplateWorkspacePage> RenderWorkspace()
+    public IRenderedComponent<TemplatesWorkspace> RenderWorkspace()
     {
         Seed();
-        return context.Render<TemplateWorkspacePage>();
+        return context.Render<TemplatesWorkspace>();
     }
 
     private void Seed()

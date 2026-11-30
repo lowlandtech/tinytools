@@ -1,0 +1,303 @@
+@page "/templates"
+@page "/templates/workspace"
+@rendermode InteractiveServer
+@attribute [LowlandTech.Plugins.PluginSurface("TemplatesPage", Label = "Templates", Order = 30, ShowInNav = true)]
+@using LowlandTech.TinyTools.Core.Abstractions
+@using LowlandTech.TinyTools.Core.Entities
+@using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace
+@implements IDisposable
+@inject TemplatesWorkspaceStore Store
+@inject TemplatesWorkspaceStore.Effects Effects
+
+@*
+    The templates workspace, laid out as the DSH workitems manager is: a fixed command bar, a paged
+    card list, a draggable splitter, and a right drawer holding the selected item's detail and its
+    labels.
+
+    The class vocabulary and geometry come from the plugin's own stylesheet (wwwroot/wi.css), ported
+    verbatim, so this matches the reference rather than resembling it.
+*@
+<PageTitle>Templates</PageTitle>
+
+<div class="wi-root">
+    <div class="wi-root-row" data-split="@(Store.State.Selected is not null)">
+        <div class="wi-list-col" data-slot="list-col">
+
+            @* ── command bar ─────────────────────────────────────────────── *@
+            <div class="wi-toolbar-fixed">
+                <div class="wi-toolbar">
+                    <div class="wi-cmd">
+                        <div class="wi-cmd-field">
+                            <button class="wi-cmd-caret" data-slot="scope"
+                                    @onclick="() => Store.Dispatch(new WorkspaceCommandMenuToggled(!Store.State.IsCommandMenuOpen))">
+                                @Store.State.SearchScope
+                            </button>
+                            <input class="wi-input wi-cmd-input"
+                                   data-slot="search"
+                                   placeholder="Search id, title or label"
+                                   value="@Store.State.Search"
+                                   @oninput="OnSearch" />
+                        </div>
+
+                        @if (Store.State.IsCommandMenuOpen)
+                        {
+                            <div class="wi-cmd-menu" data-slot="command-menu">
+                                <button class="wi-cmd-row" data-slot="cmd-new-template"
+                                        @onclick="() => Store.Dispatch(new WorkspaceCreateOpened(true))">
+                                    <span class="wi-cmd-row-name">New template</span>
+                                </button>
+                                <button class="wi-cmd-row" data-slot="cmd-new-group"
+                                        @onclick="() => Store.Dispatch(new WorkspaceCreateGroupOpened(true))">
+                                    <span class="wi-cmd-row-name">New group</span>
+                                </button>
+                                <button class="wi-cmd-row" data-slot="cmd-search"
+                                        @onclick="() => Store.Dispatch(new WorkspaceCommandMenuToggled(false))">
+                                    <span class="wi-cmd-row-name">Search</span>
+                                </button>
+                            </div>
+                        }
+                    </div>
+
+                    <button class="wi-btn" data-variant="primary" data-slot="new-template"
+                            @onclick="() => Store.Dispatch(new WorkspaceCreateOpened(true))">New template</button>
+                </div>
+            </div>
+
+            @* ── paged list ──────────────────────────────────────────────── *@
+            <div class="wi-body" data-slot="list">
+                @if (Store.State.Error is not null)
+                {
+                    <p class="wi-error" role="alert" data-slot="error">@Store.State.Error</p>
+                }
+
+                @if (Store.State.Page.Count == 0)
+                {
+                    <div class="wi-empty" data-slot="empty">
+                        <p>No templates yet.</p>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var template in Store.State.Page)
+                    {
+                        <div class="wi-card" data-clickable="true"
+                             data-slot="card"
+                             data-template-id="@template.Id"
+                             @onclick="() => Store.Dispatch(new WorkspaceTemplateSelected(template.Id))">
+                            <div class="wi-card-top">
+                                <span class="wi-id">@ShortId(template.Id)</span>
+                                <span class="wi-chip" style="border-color: @StateColor(template); color: @StateColor(template)">
+                                    <span class="wi-dot" style="background: @StateColor(template)"></span>
+                                    @(template.IsActive ? "Active" : "Draft")
+                                </span>
+                                <span style="flex:1"></span>
+                                <button class="wi-btn" data-variant="ghost" data-slot="edit"
+                                        @onclick="() => Store.Dispatch(new WorkspaceTemplateSelected(template.Id))">Edit</button>
+                            </div>
+                            <div class="wi-card-title">@template.Name</div>
+                            <div class="wi-labels">
+                                @foreach (var label in template.Labels)
+                                {
+                                    <span class="wi-chip" data-slot="card-label"
+                                          style="border-color: @label.Color; color: @label.Color">
+                                        <span class="wi-dot" style="background: @label.Color"></span>
+                                        @label.Title
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+
+            @* ── pager ──────────────────────────────────────────────────── *@
+            <div class="wi-pager" data-slot="pager">
+                <span class="wi-pager-text" data-slot="pager-text">
+                    @(Store.State.CurrentPage + 1) / @Store.State.PageCount · @Store.State.TotalItems items
+                </span>
+                <span style="flex:1"></span>
+                <button class="wi-btn" data-slot="previous"
+                        disabled="@(Store.State.CurrentPage == 0)"
+                        @onclick="() => Store.Dispatch(new WorkspacePageChanged(Store.State.CurrentPage - 1))">Previous</button>
+                <button class="wi-btn" data-slot="next"
+                        disabled="@(Store.State.CurrentPage >= Store.State.PageCount - 1)"
+                        @onclick="() => Store.Dispatch(new WorkspacePageChanged(Store.State.CurrentPage + 1))">Next</button>
+            </div>
+        </div>
+
+        @* ── splitter ───────────────────────────────────────────────────── *@
+        <div class="wi-splitter" data-slot="splitter"
+             @onmousedown="BeginSplit"
+             @onmousemove="MoveSplit"
+             @onmouseup="EndSplit"></div>
+
+        @* ── right drawer ───────────────────────────────────────────────── *@
+        @if (Store.State.Selected is { } selected)
+        {
+            <aside class="wi-drawer" data-slot="drawer">
+                <div class="wi-drawer-head">
+                    <span class="wi-id">@ShortId(selected.Id)</span>
+                    <strong style="flex:1">@selected.Name</strong>
+                    <button class="wi-btn" data-variant="ghost" data-slot="close"
+                            @onclick="() => Store.Dispatch(new WorkspaceTemplateSelected(null))">×</button>
+                </div>
+
+                <div class="wi-pane-main">
+                    <h3 class="wi-side-label">Versions</h3>
+                    @foreach (var version in selected.Versions)
+                    {
+                        <div class="wi-row" data-slot="version-row">
+                            <span>@version.Name</span>
+                            <span style="flex:1"></span>
+                            <span class="wi-weight">@version.Content.Length chars</span>
+                        </div>
+                    }
+
+                    <h3 class="wi-side-label">LABELS</h3>
+                    <div class="wi-labels" data-slot="labels">
+                        @foreach (var label in selected.Labels)
+                        {
+                            <span class="wi-chip" data-slot="label"
+                                  style="border-color: @label.Color; color: @label.Color">
+                                <span class="wi-dot" style="background: @label.Color"></span>
+                                @label.Title
+                                <button class="wi-chip-x" data-slot="remove-label"
+                                        @onclick="() => RemoveLabelAsync(label.Id)">×</button>
+                            </span>
+                        }
+                    </div>
+
+                    <button class="wi-btn" data-slot="add-label" @onclick="AddLabelAsync">Add label</button>
+
+                    <h3 class="wi-side-label">GROUP</h3>
+                    <p class="wi-weight" data-slot="group">@GroupOf(selected)</p>
+
+                    <h3 class="wi-side-label">BOARDS</h3>
+                    <div class="wi-labels">
+                        @foreach (var package in selected.Packages)
+                        {
+                            <span class="wi-chip" data-slot="board-chip">@package.Id</span>
+                        }
+                    </div>
+
+                    <h3 class="wi-side-label">STATE</h3>
+                    <p class="wi-weight" data-slot="state">@(selected.IsActive ? "Active" : "Draft")</p>
+                </div>
+            </aside>
+        }
+    </div>
+
+    @* ── create ─────────────────────────────────────────────────────────── *@
+    @if (Store.State.IsCreating)
+    {
+        <div class="wi-modal" data-slot="create">
+            <div class="wi-modal-body">
+                <h3>New template</h3>
+                @* A template is content, the data it renders against, and the expected text - the
+                   guarantee SPEC3353 established. The layout changed; that did not. *@
+                <input class="wi-input" data-slot="create-name" placeholder="Template name"
+                       value="@_newName" @oninput="e => _newName = e.Value?.ToString() ?? string.Empty" />
+                <textarea class="wi-textarea" data-slot="create-content" placeholder="Hello ${Context.Model.Name}"
+                          value="@_newContent"
+                          @oninput="e => _newContent = e.Value?.ToString() ?? string.Empty"></textarea>
+                <textarea class="wi-textarea" data-slot="create-json" placeholder="{\"Name\":\"Ada\"}"
+                          value="@_newJson"
+                          @oninput="e => _newJson = e.Value?.ToString() ?? string.Empty"></textarea>
+                <textarea class="wi-textarea" data-slot="create-text" placeholder="Expected output"
+                          value="@_newText"
+                          @oninput="e => _newText = e.Value?.ToString() ?? string.Empty"></textarea>
+                <div style="display:flex;gap:8px;margin-top:10px">
+                    <button class="wi-btn" data-variant="primary" data-slot="create-submit"
+                            disabled="@(string.IsNullOrWhiteSpace(_newName))"
+                            @onclick="CreateAsync">Create</button>
+                    <button class="wi-btn" data-slot="create-cancel"
+                            @onclick="() => Store.Dispatch(new WorkspaceCreateOpened(false))">Cancel</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string _newName = string.Empty;
+    private string _newContent = string.Empty;
+    private string _newJson = "{}";
+    private string _newText = string.Empty;
+    private bool _splitting;
+    private double _splitStartX;
+    private double _splitStartPercent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += OnStoreChanged;
+        await Effects.LoadAsync(Store);
+    }
+
+    private void OnStoreChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnSearch(ChangeEventArgs args) =>
+        Store.Dispatch(new WorkspaceSearchChanged(args.Value?.ToString() ?? string.Empty));
+
+    private static string ShortId(Guid id) => id.ToString("N")[..4].ToUpperInvariant();
+
+    private static string StateColor(Template template) => template.IsActive ? "#1ab394" : "#fb8c00";
+
+    private static string GroupOf(Template template) =>
+        template.Labels.FirstOrDefault(label => !string.IsNullOrEmpty(label.Group))?.Group ?? "Ungrouped";
+
+    private void BeginSplit(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
+    {
+        _splitting = true;
+        _splitStartX = args.ClientX;
+        _splitStartPercent = Store.State.SplitPercent;
+    }
+
+    private void MoveSplit(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
+    {
+        if (!_splitting) return;
+
+        // The splitter is a percentage of the list column, so the drag is measured against the
+        // window width rather than guessed.
+        var delta = (args.ClientX - _splitStartX) / Math.Max(1, _windowWidth) * 100;
+        Store.Dispatch(new WorkspaceSplitChanged(_splitStartPercent + delta));
+    }
+
+    private void EndSplit(Microsoft.AspNetCore.Components.Web.MouseEventArgs args) => _splitting = false;
+
+    private int _windowWidth = 1200;
+
+    private async Task AddLabelAsync()
+    {
+        var label = new TemplateLabel
+        {
+            Id = Guid.NewGuid(),
+            Title = $"label-{Store.State.Labels.Count + 1}",
+            Color = "#6d5cff",
+        };
+
+        await Effects.AddLabelAsync(Store, label);
+    }
+
+    private async Task RemoveLabelAsync(Guid labelId) => await Effects.RemoveLabelAsync(Store, labelId);
+
+    private async Task CreateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newName)) return;
+
+        try
+        {
+            await Effects.CreateAsync(Store, _newName.Trim(), _newContent, _newJson, _newText);
+            _newName = string.Empty;
+            _newContent = string.Empty;
+            _newJson = "{}";
+            _newText = string.Empty;
+            Store.Dispatch(new WorkspaceCreateOpened(false));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            Store.Dispatch(new WorkspaceFailed(exception.Message));
+        }
+    }
+
+    public void Dispose() => Store.Changed -= OnStoreChanged;
+}
