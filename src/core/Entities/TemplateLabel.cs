@@ -1,11 +1,14 @@
 namespace LowlandTech.TinyTools.Core.Entities;
 
 /// <summary>
-/// A label attached to a template.
+/// A label attached to a template, belonging to a group.
 ///
-/// Labels are the workitems manager's own concept: a catalogue entry with a title, a colour and an
-/// optional group, several of which can be attached to one item. Templates had no equivalent, so
-/// this is new rather than moved - the workspace layout is the reason it exists.
+/// The reference's own definition, read from its source:
+/// <code>{ id, title, color, value, groupId }</code>
+///
+/// <see cref="Value"/> was called <c>weight</c> in an earlier version of the reference and the rename is
+/// meaningful: the number both orders labels within their group and is what the group's formula sums. It is
+/// therefore a value, not a sort hint.
 /// </summary>
 public class TemplateLabel
 {
@@ -13,11 +16,24 @@ public class TemplateLabel
 
     public string Title { get; set; } = string.Empty;
 
-    /// <summary>A hex colour, used for the chip's dot.</summary>
+    /// <summary>A hex colour, used for the chip's dot and the editor's swatch.</summary>
     public string Color { get; set; } = "#6d5cff";
 
-    /// <summary>The catalogue group this label belongs to, or null when ungrouped.</summary>
-    public string? Group { get; set; }
+    /// <summary>The number this label contributes to its group's formula, and its sort order.</summary>
+    public double Value { get; set; } = 1;
+
+    /// <summary>The group this label belongs to, or null when it belongs to none.</summary>
+    public Guid? GroupId { get; set; }
+
+    public TemplateLabelGroup? Group { get; set; }
+
+    /// <summary>
+    /// True when this label applies if nothing else from its group does.
+    ///
+    /// A default is per label rather than per group because a group may hold several, and only one of them
+    /// stands in when the item carries none.
+    /// </summary>
+    public bool IsDefault { get; set; }
 
     /// <summary>The templates carrying this label.</summary>
     public ICollection<Template> Templates { get; set; } = [];

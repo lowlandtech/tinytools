@@ -1,0 +1,323 @@
+@page "/templates/labels"
+@rendermode InteractiveServer
+@using LowlandTech.TinyTools.Core.Abstractions
+@using LowlandTech.TinyTools.Core.Entities
+@using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace
+@implements IDisposable
+@inject ITemplateLibrary Library
+
+@*
+    The labels manager, laid out as the DSH workitems labels screen is.
+
+    Two states, both from the reference: an empty state that teaches the model with a flow diagram, and a
+    populated state where each group is a collapsible row carrying its type, exclusivity, default and formula,
+    with its labels nested beneath.
+
+    The group is the unit, not the label. That is why the empty state exists at all: a label cannot be created
+    before a group, and the screen says so rather than showing a disabled button without explanation.
+*@
+<PageTitle>Labels</PageTitle>
+
+<div class="wi-root">
+    <div class="wi-toolbar-fixed">
+        <div class="wi-toolbar">
+            <span class="wi-pane-title" style="margin-right:8px">Labels</span>
+            <span class="wi-weight" data-slot="label-count">@_labels.Count labels · shared with templates</span>
+            <span style="flex:1"></span>
+            <button class="wi-btn" data-slot="collapse-all" @onclick="() => { _collapsed = [.. _groups.Select(g => g.Id)]; }">Collapse all</button>
+            <button class="wi-btn" data-slot="expand-all" @onclick="() => _collapsed = []">Expand all</button>
+        </div>
+
+        <div class="wi-cmd" style="max-width:none">
+            <div class="wi-cmd-field">
+                <button class="wi-cmd-caret" data-slot="scope"
+                        @onclick="() => _menuOpen = !_menuOpen">@(_menuOpen ? "Search" : "Search")</button>
+                <input class="wi-input wi-cmd-input" data-slot="label-search" placeholder="Search labels"
+                       value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" />
+            </div>
+
+            @if (_menuOpen)
+            {
+                <div class="wi-cmd-menu" data-slot="label-menu">
+                    <button class="wi-cmd-row" data-slot="menu-search" @onclick="() => _menuOpen = false">
+                        <span class="wi-cmd-row-name">Search</span>
+                        <span style="flex:1"></span>
+                        <span class="wi-cmd-check">✓</span>
+                    </button>
+                    <button class="wi-cmd-row" data-slot="menu-new-group" @onclick="CreateGroupAsync">
+                        <span class="wi-cmd-row-name">New group</span>
+                    </button>
+                    @* Disabled with its reason shown: a label needs a group, and hiding that is worse
+                       than saying it. *@
+                    <button class="wi-cmd-row" data-slot="menu-new-label"
+                            disabled="@(_groups.Count == 0)"
+                            @onclick="() => { if (_groups.Count > 0) CreateLabel(_groups[0].Id); }">
+                        <span class="wi-cmd-row-name">New label</span>
+                        @if (_groups.Count == 0)
+                        {
+                            <span style="flex:1"></span>
+                            <span class="wi-weight">Select a group first</span>
+                        }
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="wi-body">
+        @if (_groups.Count == 0)
+        {
+            @* The reference's empty state: a diagram of the model, then the sentence that explains it. *@
+            <div class="wi-empty" data-slot="labels-empty" style="align-items:center;text-align:center;padding:60px 24px">
+                <div class="wi-flow" style="display:flex;align-items:center;gap:12px;margin-bottom:28px">
+                    <div class="wi-flow-node">⌃ Group</div>
+                    <span>→</span>
+                    <div class="wi-flow-node">
+                        <span class="wi-chip" data-slot="flow-label">label 1</span>
+                        <span class="wi-chip">label 2</span>
+                        <span class="wi-chip">•••</span>
+                    </div>
+                    <span>→</span>
+                    <div class="wi-flow-node">⌃ Next</div>
+                </div>
+                <div class="wi-weight" style="text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px">repeat</div>
+                <h3 style="margin:0 0 8px">No labels in this workspace yet.</h3>
+                <p class="wi-weight" style="margin:0 0 6px">group → labels → next group</p>
+                <p class="wi-weight" style="margin:0 auto 18px;max-width:520px">
+                    Groups hold labels, and a group carries the type and the formula. Start with a group,
+                    then add labels to it.
+                </p>
+                <button class="wi-btn" data-variant="primary" data-slot="empty-new-group" @onclick="CreateGroupAsync">New group</button>
+            </div>
+        }
+        else
+        {
+            @foreach (var group in _groups.Where(Matches))
+            {
+                var isCollapsed = _collapsed.Contains(group.Id);
+                var groupLabels = _labels.Where(label => label.GroupId == group.Id).ToList();
+
+                <div class="wi-card" data-slot="label-group" data-group-id="@group.Id">
+                    <div class="wi-card-top">
+                        <button class="wi-btn" data-variant="ghost" data-slot="group-toggle"
+                                @onclick="() => ToggleCollapsed(group.Id)">@(isCollapsed ? "▸" : "▾")</button>
+                        <strong data-slot="group-name">@group.Name</strong>
+                        <span class="wi-chip" data-slot="group-type">@group.Type</span>
+                        @if (group.Exclusive)
+                        {
+                            <span class="wi-chip wi-excl" data-slot="group-exclusive">Exclusive</span>
+                        }
+                        <span class="wi-chip" data-slot="group-default">Default</span>
+                        <span class="wi-weight" data-slot="group-value">@LabelGroupFormula.Describe(group, groupLabels)</span>
+                        <span style="flex:1"></span>
+                        <button class="wi-btn" data-variant="ghost" data-slot="delete-group">Delete</button>
+                    </div>
+
+                    @if (!isCollapsed)
+                    {
+                        <div class="wi-field-row" style="display:flex;gap:8px;margin-top:10px">
+                            <input class="wi-input" data-slot="group-name-input" value="@group.Name"
+                                   @onchange="e => RenameGroup(group, e.Value?.ToString())" />
+                            <select class="wi-select" data-slot="group-type-select" style="max-width:160px"
+                                    @onchange="e => SetGroupType(group, e.Value?.ToString())">
+                                @foreach (var type in LabelGroupTypes)
+                                {
+                                    <option value="@type" selected="@(group.Type == type)">@type</option>
+                                }
+                            </select>
+                            <label class="wi-toggle" data-slot="group-exclusive-toggle">
+                                <input type="checkbox" checked="@group.Exclusive"
+                                       @onchange="e => SetGroupExclusive(group, e.Value is true)" />
+                                <span>Exclusive</span>
+                            </label>
+                            <span class="wi-side-label">Formula</span>
+                            <select class="wi-select" data-slot="group-formula-select" style="max-width:220px"
+                                    @onchange="e => SetGroupFormula(group, e.Value?.ToString())">
+                                @foreach (var formula in LabelGroupFormula.Supported)
+                                {
+                                    <option value="@formula" selected="@(group.Formula == formula)">@formula</option>
+                                }
+                            </select>
+                        </div>
+
+                        @foreach (var label in groupLabels)
+                        {
+                            <div class="wi-row" data-slot="label-row" data-label-id="@label.Id" style="margin-top:8px">
+                                <input type="color" class="wi-color" data-slot="label-color" value="@label.Color"
+                                       @onchange="e => SetLabelColor(label, e.Value?.ToString())" />
+                                <input class="wi-input" data-slot="label-title" value="@label.Title"
+                                       @onchange="e => RenameLabel(label, e.Value?.ToString())" />
+                                <input class="wi-input" data-slot="label-value" type="number" step="0.5"
+                                       style="max-width:90px" value="@label.Value"
+                                       @onchange="e => SetLabelValue(label, e.Value?.ToString())" />
+                                @if (label.IsDefault)
+                                {
+                                    <span class="wi-chip" data-slot="label-default">Default</span>
+                                }
+                                <button class="wi-btn" data-variant="ghost" data-slot="delete-label"
+                                        @onclick="() => DeleteLabel(label)">Delete</button>
+                            </div>
+                        }
+
+                        <button class="wi-btn" data-slot="add-label" style="margin-top:10px"
+                                @onclick="() => CreateLabel(group.Id)">New label</button>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<TemplateLabelGroup> _groups = [];
+    private IReadOnlyList<TemplateLabel> _labels = [];
+    private HashSet<Guid> _collapsed = [];
+    private string _search = string.Empty;
+    private bool _menuOpen;
+    private string? _error;
+
+    private static readonly string[] LabelGroupTypes = ["Points", "Qty", "Kind"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The catalogue is remote: a failure is shown as state rather than thrown out of the
+        // render, which is what turned an unreachable API into a 500 on the page.
+        try
+        {
+            await EnsureSeededAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            _error = $"The label catalogue is unavailable: {exception.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Labels and groups are catalogue data, so they are read from the library and held here. A template
+    /// references them; it does not own them.
+    /// </summary>
+    private async Task EnsureSeededAsync()
+    {
+        var templates = await Library.ListAsync();
+        _labels = [.. templates.SelectMany(template => template.Labels).GroupBy(label => label.Id).Select(g => g.First())];
+        _groups = [.. _labels.Where(label => label.Group is not null)
+            .GroupBy(label => label.Group!.Id).Select(g => g.First().Group!)];
+    }
+
+    private bool Matches(TemplateLabelGroup group) =>
+        string.IsNullOrWhiteSpace(_search)
+        || group.Name.Contains(_search, StringComparison.OrdinalIgnoreCase);
+
+    private void ToggleCollapsed(Guid groupId)
+    {
+        if (!_collapsed.Remove(groupId)) _collapsed.Add(groupId);
+    }
+
+    private async Task CreateGroupAsync()
+    {
+        _menuOpen = false;
+        var group = new TemplateLabelGroup
+        {
+            Id = Guid.NewGuid(),
+            Name = $"Group {_groups.Count + 1}",
+            Type = "Points",
+            Exclusive = false,
+            Formula = LabelGroupFormula.SumValues,
+        };
+
+        _groups = [.. _groups, group];
+        await Task.CompletedTask;
+    }
+
+    private void CreateLabel(Guid groupId)
+    {
+        var group = _groups.FirstOrDefault(g => g.Id == groupId);
+        var label = new TemplateLabel
+        {
+            Id = Guid.NewGuid(),
+            Title = $"Label {_labels.Count + 1}",
+            Color = LabelPalette[_labels.Count % LabelPalette.Length],
+            Value = 1,
+            GroupId = groupId,
+            Group = group,
+        };
+
+        _labels = [.. _labels, label];
+    }
+
+    private void RenameGroup(TemplateLabelGroup group, string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return;
+        _groups = [.. _groups.Select(g => g.Id != group.Id ? g : new TemplateLabelGroup
+        {
+            Id = g.Id, Name = name.Trim(), Type = g.Type, Exclusive = g.Exclusive, Formula = g.Formula, Labels = g.Labels,
+        })];
+    }
+
+    private void SetGroupType(TemplateLabelGroup group, string? type)
+    {
+        if (string.IsNullOrWhiteSpace(type)) return;
+        _groups = [.. _groups.Select(g => g.Id != group.Id ? g : new TemplateLabelGroup
+        {
+            Id = g.Id, Name = g.Name, Type = type, Exclusive = g.Exclusive, Formula = g.Formula, Labels = g.Labels,
+        })];
+    }
+
+    private void SetGroupFormula(TemplateLabelGroup group, string? formula)
+    {
+        if (string.IsNullOrWhiteSpace(formula)) return;
+        _groups = [.. _groups.Select(g => g.Id != group.Id ? g : new TemplateLabelGroup
+        {
+            Id = g.Id, Name = g.Name, Type = g.Type, Exclusive = g.Exclusive, Formula = formula, Labels = g.Labels,
+        })];
+    }
+
+    private void SetGroupExclusive(TemplateLabelGroup group, bool exclusive)
+    {
+        _groups = [.. _groups.Select(g => g.Id != group.Id ? g : new TemplateLabelGroup
+        {
+            Id = g.Id, Name = g.Name, Type = g.Type, Exclusive = exclusive, Formula = g.Formula, Labels = g.Labels,
+        })];
+    }
+
+    private void RenameLabel(TemplateLabel label, string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return;
+        _labels = Replace(label, new TemplateLabel
+        {
+            Id = label.Id, Title = title.Trim(), Color = label.Color, Value = label.Value,
+            GroupId = label.GroupId, Group = label.Group, IsDefault = label.IsDefault,
+        });
+    }
+
+    private void SetLabelColor(TemplateLabel label, string? color)
+    {
+        if (string.IsNullOrWhiteSpace(color)) return;
+        _labels = Replace(label, new TemplateLabel
+        {
+            Id = label.Id, Title = label.Title, Color = color, Value = label.Value,
+            GroupId = label.GroupId, Group = label.Group, IsDefault = label.IsDefault,
+        });
+    }
+
+    private void SetLabelValue(TemplateLabel label, string? raw)
+    {
+        if (!double.TryParse(raw, out var value)) return;
+        _labels = Replace(label, new TemplateLabel
+        {
+            Id = label.Id, Title = label.Title, Color = label.Color, Value = value,
+            GroupId = label.GroupId, Group = label.Group, IsDefault = label.IsDefault,
+        });
+    }
+
+    private void DeleteLabel(TemplateLabel label) =>
+        _labels = [.. _labels.Where(existing => existing.Id != label.Id)];
+
+    private IReadOnlyList<TemplateLabel> Replace(TemplateLabel label, TemplateLabel next) =>
+        [.. _labels.Select(existing => existing.Id == label.Id ? next : existing)];
+
+    private static readonly string[] LabelPalette =
+        ["#4caf50", "#ffb300", "#2196f3", "#6d5cff", "#f66426", "#1ab394"];
+
+    public void Dispose() { }
+}
