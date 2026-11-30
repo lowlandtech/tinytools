@@ -1,0 +1,264 @@
+@page "/templates/workspace"
+@attribute [LowlandTech.Plugins.PluginSurface("TemplateWorkspacePage", Label = "Workspace", Order = 31, ShowInNav = false)]
+@using LowlandTech.Components
+@using LowlandTech.Components.Core
+@using LowlandTech.TinyTools.Core.Entities
+@using LowlandTech.TinyTools.Frontend.Features.Templates
+@using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace
+@using Microsoft.AspNetCore.Components.Web
+@implements IDisposable
+@inject ITemplateStore Store
+@inject TemplateEffects Effects
+
+<PageTitle>Template workspace</PageTitle>
+
+@*
+    The workspace is laid out with the library's Sidebar and TreeView, and edited through a
+    composed form. It reads nothing from a field of its own that another component could also
+    read: shared state is the store, and every slot below binds to a class instance so a change
+    to that instance re-renders the slot.
+*@
+<SidebarProvider>
+    <div class="flex min-h-screen">
+
+        <Sidebar>
+            <SidebarHeader>
+                <span class="text-lg font-semibold">Templates</span>
+            </SidebarHeader>
+            <SidebarContent>
+                <SidebarGroup>
+                    <SidebarGroupLabel>Templates</SidebarGroupLabel>
+                    <SidebarGroupContent>
+                        <TreeView TItem="TemplateTreeSlot"
+                                  Items="@_roots"
+                                  GetChildren="@GetChildren"
+                                  GetKey="@(slot => slot.Key)"
+                                  GetText="@(slot => slot.Label)"
+                                  HasChildren="@(slot => slot.VersionCount > 0)"
+                                  SelectedKeys="@_selectedKeys"
+                                  SelectedKeysChanged="@OnSelectedKeysChanged">
+                            <ItemTemplate Context="node">
+                                <span data-slot="tree-slot"
+                                      data-node-key="@node.Item.Key"
+                                      data-valid="@SlotValidity(node.Item)">@node.Item.Label</span>
+                            </ItemTemplate>
+                        </TreeView>
+                    </SidebarGroupContent>
+                </SidebarGroup>
+            </SidebarContent>
+            <SidebarFooter>
+                <Button Variant="default" Size="sm" Disabled="@(Store.State.SelectedNodeKey is null)" @onclick="DeleteAsync">Delete</Button>
+            </SidebarFooter>
+        </Sidebar>
+
+        <SidebarInset>
+            <main class="flex-1 px-6 py-4">
+
+                @if (_error is not null)
+                {
+                    <p class="alert alert-destructive" role="alert" data-slot="workspace-error">@_error</p>
+                }
+
+                @if (Store.State.AllItems.Count == 0)
+                {
+                    <Empty Title="No templates yet." Description="Create one to begin." />
+                }
+                else if (Store.State.CurrentVersion is null)
+                {
+                    <Empty Title="Select a version." Description="Choose a template version from the tree." />
+                }
+                else
+                {
+                    <h1 class="text-xl font-semibold" data-slot="version-name">@Store.State.CurrentVersion.Name</h1>
+
+                    @* The form is composed from the library's primitives, driven by the version's
+                       own content/data/text - there is no DynamicForm to bind to. Each FormField is
+                       a real control: it owns FieldName plus Value/ValueChanged, so the editor state
+                       flows through the store rather than through a second local copy. *@
+                    <FormField FieldName="content"
+                               Label="Content"
+                               FieldType="FormFieldType.Text"
+                               Value="@Store.State.VersionContent"
+                               OnChanged="@(args => DispatchEditor("content", args.NewValue?.ToString() ?? string.Empty))" />
+
+                    <FormField FieldName="json"
+                               Label="Data"
+                               FieldType="FormFieldType.Json"
+                               Value="@Store.State.VersionJson"
+                               OnChanged="@(args => DispatchEditor("json", args.NewValue?.ToString() ?? string.Empty))" />
+
+                    <FormField FieldName="text"
+                               Label="Text"
+                               FieldType="FormFieldType.Text"
+                               Value="@Store.State.VersionText"
+                               OnChanged="@(args => DispatchEditor("text", args.NewValue?.ToString() ?? string.Empty))" />
+
+                    @if (Store.State.ValidationError is not null)
+                    {
+                        <p class="alert alert-destructive" role="alert" data-slot="validation-error">@Store.State.ValidationError</p>
+                    }
+                    else if (Store.State.ValidationResult is not null)
+                    {
+                        <p role="status" data-slot="validation-verdict" data-valid="@Store.State.IsCurrentContentValid">
+                            @(Store.State.IsCurrentContentValid ? "The engine accepted this content." : "Content changed since it was validated.")
+                        </p>
+                    }
+
+                    <div class="flex items-center gap-2 pt-2">
+                        <Button Variant="outline" Size="sm" Disabled="@Store.State.IsValidating" @onclick="ValidateAsync">
+                            @(Store.State.IsValidating ? "Validating…" : "Validate")
+                        </Button>
+                        @*
+                            Save is bound to the store's own verdict, never to a local flag.
+                            It is unavailable while the current bytes are unvalidated or invalid,
+                            so a stale verdict cannot be saved.
+                        *@
+                        <Button Variant="default" Size="sm"
+                                Disabled="@(!Store.State.CanSave)"
+                                data-slot="save"
+                                data-can-save="@Store.State.CanSave"
+                                @onclick="SaveAsync">Save</Button>
+                    </div>
+                }
+            </main>
+        </SidebarInset>
+    </div>
+</SidebarProvider>
+
+@code {
+    private string? _error;
+    private IReadOnlyList<TemplateTreeSlot> _roots = [];
+    private readonly Dictionary<string, TemplateTreeSlot> _slots = new(StringComparer.Ordinal);
+    private IReadOnlyList<string> _selectedKeys = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The store notifies on every dispatch; this is the single render path.
+        Store.Changed += OnStoreChanged;
+
+        // Slots outside redux notify through INotifyPropertyChanged. Subscribed here, detached
+        // in Dispose, so a disposed component cannot be called back.
+        foreach (var slot in _slots.Values) slot.PropertyChanged += OnSlotChanged;
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            await Effects.LoadAsync(Store);
+            Rebuild();
+            _error = null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            _error = $"The template library is unavailable: {exception.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Projects the store into tree slots. Called after a dispatch, so the slots a reader sees
+    /// are always derived from the state the reducer produced.
+    /// </summary>
+    private void Rebuild()
+    {
+        var roots = new List<TemplateTreeSlot>();
+        foreach (var template in Store.State.AllItems)
+        {
+            var key = $"template:{template.Id}";
+            if (!_slots.TryGetValue(key, out var slot))
+            {
+                slot = new TemplateTreeSlot(key, template.Name, "template", template.Id);
+                slot.PropertyChanged += OnSlotChanged;
+                _slots[key] = slot;
+            }
+
+            slot.Label = template.Name;
+            slot.VersionCount = template.Versions.Count;
+            slot.IsExpanded = Store.State.ExpandedNodes.Contains(key);
+            slot.IsSelected = Store.State.SelectedNodeKey == key;
+
+            foreach (var version in template.Versions)
+            {
+                var versionKey = $"version:{version.Id}";
+                if (!_slots.TryGetValue(versionKey, out var versionSlot))
+                {
+                    versionSlot = new TemplateTreeSlot(versionKey, version.Name, "version", version.Id);
+                    versionSlot.PropertyChanged += OnSlotChanged;
+                    _slots[versionKey] = versionSlot;
+                }
+
+                versionSlot.Label = version.Name;
+                versionSlot.IsValid = version.IsValid;
+                versionSlot.IsSelected = Store.State.SelectedNodeKey == versionKey;
+            }
+
+            roots.Add(slot);
+        }
+
+        _roots = roots;
+        _selectedKeys = Store.State.SelectedNodeKey is { } selected ? [selected] : [];
+    }
+
+    private static IEnumerable<TemplateTreeSlot> GetChildren(TemplateTreeSlot parent) => [];
+
+    private void OnSelectedKeysChanged(IReadOnlyList<string> keys)
+    {
+        var key = keys.Count > 0 ? keys[0] : null;
+        if (key is null) return;
+
+        var slot = _slots[key];
+        Store.Dispatch(new TemplateSelectNode(key, slot.Label, slot.NodeType, slot.EntityId));
+        Rebuild();
+    }
+
+    private void DispatchEditor(string field, string value)
+    {
+        Store.Dispatch(new TemplateEditorChanged(field, value));
+    }
+
+    private async Task ValidateAsync()
+    {
+        if (Store.State.CurrentVersion is not { } version) return;
+        await Effects.ValidateVersionAsync(Store, version.Id);
+        Rebuild();
+    }
+
+    private async Task SaveAsync()
+    {
+        // Guarded by the same predicate the button binds to, so a direct call cannot bypass it.
+        if (!Store.State.CanSave) return;
+        await Effects.SaveVersionAsync(Store);
+        Rebuild();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (Store.State.SelectedNodeKey is not { } key) return;
+        if (Guid.TryParse(key[(key.IndexOf(':')+1)..], out var id)) await Effects.DeleteAsync(Store, id);
+        Rebuild();
+    }
+
+    private string SlotValidity(TemplateTreeSlot slot) =>
+        slot.IsValid is null ? "unknown" : slot.IsValid.Value ? "valid" : "invalid";
+
+    private void OnStoreChanged() => InvokeAsync(() =>
+    {
+        Rebuild();
+        StateHasChanged();
+    });
+
+    private void OnSlotChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args) =>
+        InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Store.Changed -= OnStoreChanged;
+        foreach (var slot in _slots.Values)
+        {
+            slot.PropertyChanged -= OnSlotChanged;
+            slot.Dispose();
+        }
+    }
+}

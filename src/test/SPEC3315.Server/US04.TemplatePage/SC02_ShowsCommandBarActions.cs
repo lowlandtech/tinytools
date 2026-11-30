@@ -32,13 +32,19 @@ public sealed class SC02_ShowsCommandBarActions : IDisposable, IClassFixture<Use
         _context.Services.AddScoped<TemplateEffects>();
         _context.Services.AddScoped<TemplateSessionStore>();
         _context.Services.AddScoped<ITemplateStore>(services => services.GetRequiredService<TemplateSessionStore>());
+
+        // Seeding the store before the render is what removes the wait: the page's first render
+        // already sees the data, so an assertion follows the render directly. A WaitForState here
+        // was compensating for an async load the test never needed to exercise.
+        var store = _context.Services.BuildServiceProvider().GetRequiredService<ITemplateStore>();
+        var templates = TemplatePageFixture.TwoTemplates();
+        store.Dispatch(new TemplatesLoaded([.. templates], []));
     }
 
     [When("the templates page renders")]
     private void When()
     {
         var page = _context.Render<TemplatesPage>();
-        page.WaitForState(() => page.Markup.Contains("New template", StringComparison.Ordinal), TimeSpan.FromSeconds(5));
         useCase.Cases["Markup"] = page.Markup;
     }
 

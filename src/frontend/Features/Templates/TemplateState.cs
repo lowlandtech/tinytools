@@ -46,6 +46,40 @@ public record TemplateState
     public bool IsValidatingAll { get; init; }
     public string? ValidationError { get; init; }
 
+    /// <summary>
+    /// The fingerprint of the exact editor content the server last accepted as valid.
+    ///
+    /// "Valid" is a property of the bytes being saved, not of the last version that happened
+    /// to be checked. Comparing this with <see cref="ContentFingerprint"/> is what makes a
+    /// stale verdict impossible: any edit changes the fingerprint, which invalidates the
+    /// answer without needing to reason about ordering.
+    /// </summary>
+    public string? ValidatedFingerprint { get; init; }
+
+    /// <summary>A stable signature of the content, data and text currently in the editor.</summary>
+    public string ContentFingerprint => Fingerprint(VersionContent, VersionJson, VersionText);
+
+    /// <summary>True only when the server has accepted exactly what is in the editor now.</summary>
+    public bool IsCurrentContentValid =>
+        ValidatedFingerprint is not null
+        && string.Equals(ValidatedFingerprint, ContentFingerprint, StringComparison.Ordinal);
+
+    /// <summary>Save is available only for content the engine has accepted as it now stands.</summary>
+    public bool CanSave => !IsValidating && IsCurrentContentValid;
+
+    private static string Fingerprint(string content, string json, string text) =>
+        string.Create(
+            content.Length + json.Length + text.Length + 2,
+            (content, json, text),
+            static (span, value) =>
+            {
+                value.content.AsSpan().CopyTo(span);
+                span[value.content.Length] = '\u001f';
+                value.json.AsSpan().CopyTo(span[(value.content.Length + 1)..]);
+                span[value.content.Length + 1 + value.json.Length] = '\u001f';
+                value.text.AsSpan().CopyTo(span[(value.content.Length + value.json.Length + 2)..]);
+            });
+
     // Dirty tracking
     public bool IsDirty { get; init; }
     public bool SuppressDirty { get; init; }

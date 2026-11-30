@@ -99,4 +99,35 @@ public sealed class TemplateEffects(ITemplateLibrary library)
         store.Dispatch(new TemplateDeleteCompleted(templateId.ToString()));
         await LoadAsync(store, ct);
     }
+
+    /// <summary>
+    /// Saves the editor's content back to its version.
+    ///
+    /// Refuses when the store says the current bytes were not accepted by the engine: that
+    /// predicate is the same one the Save control binds to, so a direct call cannot store a
+    /// stale or unvalidated template. The guard lives here rather than only in the view because
+    /// the view is not the only caller - a key handler or a test harness dispatches too.
+    /// </summary>
+    public async Task SaveVersionAsync(ITemplateStore store, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+
+        if (!store.State.CanSave)
+            throw new InvalidOperationException(
+                "The version cannot be saved until the engine has accepted the content currently in the editor.");
+
+        var current = store.State.CurrentVersion
+            ?? throw new InvalidOperationException("Select a version before saving.");
+
+        var template = store.State.FindTemplate(current.TemplateId)
+            ?? throw new InvalidOperationException("The version's template is not loaded.");
+
+        current.Content = store.State.VersionContent;
+        current.Json = store.State.VersionJson;
+        current.Text = store.State.VersionText;
+
+        await library.UpdateAsync(template, ct);
+        store.Dispatch(new TemplateSaveCompleted());
+        await LoadAsync(store, ct);
+    }
 }

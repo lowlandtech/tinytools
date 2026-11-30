@@ -177,6 +177,11 @@ public static class TemplateReducer
             IsValidating = false,
             ValidationResult = a.Result,
             ValidationError = a.Error,
+            // Record which bytes were validated, but only when the engine actually accepted
+            // them. A refused verdict must leave Save closed, so it records no fingerprint: the
+            // result says "this content is wrong", and a fingerprint would say "this content has
+            // been answered for" - which is true but would wrongly open Save.
+            ValidatedFingerprint = a.Result is { Valid: true } ? state.ContentFingerprint : null,
         },
 
         TemplateValidateAllStarted => state with { IsValidatingAll = true },
