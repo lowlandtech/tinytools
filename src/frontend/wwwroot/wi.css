@@ -21,7 +21,7 @@
 .wi-pager{flex:none;display:flex;align-items:center;gap:8px;padding:8px 24px;border-top:.5px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}
 .wi-pager-text{font-variant-numeric:tabular-nums}
 /* The gap to the splitter matches the gap under the toolbar. */
-.wi-main[data-split="true"] .wi-body{padding-right:12px}
+.wi-main[data-split="true"] .wi-body{flex:1 1 auto;min-width:0;min-height:0;overflow:auto;padding:12px 24px 48px;display:flex;flex-direction:column;gap:12px;align-content:flex-start}
 .wi-main[data-split="true"] .wi-pager{padding-right:12px}
 .wi-splitter{flex:none;width:7px;margin:0 -3px;cursor:col-resize;background:transparent;position:relative;z-index:1}
 .wi-splitter:hover{background:var(--dsw-alias-brand-primary);opacity:.55}
@@ -201,5 +201,5 @@
 
 /* The plugin inherits its root layout from the DSH shell. These two rules reproduce exactly that,
    so the ported geometry works standalone: a full-height flex row, and a drawer that is a column. */
-.wi-root{display:flex;flex-direction:column;height:100%;min-height:0}
+.wi-root{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .wi-root-row{flex:1 1 auto;min-height:0;min-width:0;display:flex}

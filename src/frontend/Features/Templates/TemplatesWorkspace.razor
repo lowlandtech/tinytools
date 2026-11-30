@@ -243,7 +243,7 @@
     private static string StateColor(Template template) => template.IsActive ? "#1ab394" : "#fb8c00";
 
     private static string GroupOf(Template template) =>
-        template.Labels.FirstOrDefault(label => !string.IsNullOrEmpty(label.Group))?.Group ?? "Ungrouped";
+        template.Labels.FirstOrDefault(label => label.Group is not null)?.Group!.Name ?? "Ungrouped";
 
     private void BeginSplit(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
     {
