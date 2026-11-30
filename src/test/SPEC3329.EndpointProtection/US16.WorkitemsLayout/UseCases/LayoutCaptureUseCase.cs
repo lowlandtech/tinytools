@@ -57,6 +57,44 @@ public sealed class LayoutCaptureUseCase : IAsyncLifetime
         await page.Locator("[data-slot='card']").First.ClickAsync();
         await page.Locator("[data-slot='drawer']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
 
+        var list = page.Locator("[data-slot='list-col']");
+        var splitter = page.Locator("[data-slot='splitter']");
+        var listBefore = await list.BoundingBoxAsync() ?? throw new InvalidOperationException("The list column has no browser bounds.");
+        var handle = await splitter.BoundingBoxAsync() ?? throw new InvalidOperationException("The splitter has no browser bounds.");
+        var dragX = handle.X + handle.Width / 2;
+        var dragY = handle.Y + handle.Height / 2;
+        await page.Mouse.MoveAsync(dragX, dragY);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(dragX + 160, dragY, new() { Steps = 8 });
+        await page.Mouse.UpAsync();
+        var listAfter = await list.BoundingBoxAsync() ?? throw new InvalidOperationException("The list column has no browser bounds after dragging.");
+        Results["ListWidthBeforeDrag"] = listBefore.Width;
+        Results["ListWidthAfterDrag"] = listAfter.Width;
+        Results["SplitPercentAfterDrag"] = await splitter.GetAttributeAsync("aria-valuenow");
+
+        handle = await splitter.BoundingBoxAsync() ?? throw new InvalidOperationException("The splitter has no bounds at the lower limit.");
+        var lowerStartX = handle.X + handle.Width / 2;
+        await page.Mouse.MoveAsync(lowerStartX, dragY);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(1, dragY, new() { Steps = 8 });
+        await page.Mouse.UpAsync();
+        await page.WaitForFunctionAsync("() => document.querySelector('[data-slot=splitter]')?.getAttribute('aria-valuenow') === '25'");
+        Results["SplitPercentAtLowerBound"] = await splitter.GetAttributeAsync("aria-valuenow");
+
+        handle = await splitter.BoundingBoxAsync() ?? throw new InvalidOperationException("The splitter has no bounds at the upper limit.");
+        var upperStartX = handle.X + handle.Width / 2;
+        await page.Mouse.MoveAsync(upperStartX, dragY);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(1599, dragY, new() { Steps = 8 });
+        await page.Mouse.UpAsync();
+        await page.WaitForFunctionAsync("() => document.querySelector('[data-slot=splitter]')?.getAttribute('aria-valuenow') === '80'");
+        Results["SplitPercentAtUpperBound"] = await splitter.GetAttributeAsync("aria-valuenow");
+
+        await splitter.FocusAsync();
+        await splitter.PressAsync("ArrowLeft");
+        await page.WaitForFunctionAsync("() => document.querySelector('[data-slot=splitter]')?.getAttribute('aria-valuenow') === '78'");
+        Results["SplitPercentAfterKeyboard"] = await splitter.GetAttributeAsync("aria-valuenow");
+
         Results["Cards"] = await page.Locator("[data-slot='card']").CountAsync();
         Results["PagerText"] = await page.Locator("[data-slot='pager-text']").InnerTextAsync();
         Results["HasDrawer"] = await page.Locator("[data-slot='drawer']").CountAsync() == 1;

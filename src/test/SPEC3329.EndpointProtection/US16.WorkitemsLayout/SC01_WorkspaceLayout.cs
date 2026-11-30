@@ -48,5 +48,22 @@ public sealed class SC01_WorkspaceLayout : IClassFixture<LayoutCaptureUseCase>
     [Then("the screenshot should be written")]
     [Trait("UAC", "06"), Fact]
     public void UAC06_TheCaptureWasWritten() => File.Exists((string)useCase.Results["Screenshot"]!).Should().BeTrue();
+
+    [Then("the list width should increase after dragging the splitter right")]
+    [Trait("UAC", "08"), Fact]
+    public void UAC08_DraggingTheSplitterResizesTheList() =>
+        ((float)useCase.Results["ListWidthAfterDrag"]!).Should().BeGreaterThan((float)useCase.Results["ListWidthBeforeDrag"]! + 100);
+
+    [Then("the split percentage should reach the lower bound")]
+    [Trait("UAC", "09"), Fact]
+    public void UAC09_TheMinimumWidthIsEnforced() => useCase.Results["SplitPercentAtLowerBound"].Should().Be("25");
+
+    [Then("the split percentage should reach the upper bound")]
+    [Trait("UAC", "10"), Fact]
+    public void UAC10_TheMaximumWidthIsEnforced() => useCase.Results["SplitPercentAtUpperBound"].Should().Be("80");
+
+    [Then("the keyboard should resize the list")]
+    [Trait("UAC", "11"), Fact]
+    public void UAC11_TheSplitterSupportsKeyboardResize() => useCase.Results["SplitPercentAfterKeyboard"].Should().Be("78");
 }
 #endif
