@@ -125,6 +125,7 @@ static int RunRender(string[] args)
     string? output = null;
     string? outDir = null;
     var root = Directory.GetCurrentDirectory();
+    var strict = false;
 
     for (var i = 1; i < args.Length; i++)
     {
@@ -134,6 +135,7 @@ static int RunRender(string[] args)
             case "--output" when i + 1 < args.Length: output = args[++i]; break;
             case "--out-dir" when i + 1 < args.Length: outDir = args[++i]; break;
             case "--root" when i + 1 < args.Length: root = args[++i]; break;
+            case "--strict": strict = true; break;
             default: templates.Add(args[i]); break;
         }
     }
@@ -151,7 +153,7 @@ static int RunRender(string[] args)
         foreach (var template in templates)
         {
             var destination = output ?? Path.Combine(outDir!, Path.GetFileNameWithoutExtension(template) + ".txt");
-            var result = renderer.Render(template, model, destination, root);
+            var result = renderer.Render(template, model, destination, root, strict);
             Console.WriteLine($"{(result.Success ? "rendered" : "failed"),-9} {template}: {result.Message}");
             if (!result.Success) failures++;
         }

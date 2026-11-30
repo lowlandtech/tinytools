@@ -8,6 +8,9 @@
     <RootNamespace>LowlandTech.TinyTools.Cli</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The CLI is a host over the library: it renders, runs workflows and drives snapshots,
+         so it must reference the library rather than reimplement any of it. -->
+    <ProjectReference Include="..\lib\LowlandTech.TinyTools.csproj" />
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 </Project>

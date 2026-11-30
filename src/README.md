@@ -95,6 +95,23 @@ var output = engine.Render(template, context);
 | Iteration | `@foreach (var item in Context.Items) { ... }` |
 | Comments | `@* ignored *@` |
 
+## Generating files in a build
+
+This package is an engine, not a build integration: it ships no MSBuild targets and injects nothing into your
+build. Generate files with a step you run on purpose.
+
+```bash
+dotnet tool install --global LowlandTech.TinyTools.Cli
+tinytools render templates/greeting.tmpl --model model.json --output generated/greeting.txt --root . --strict
+```
+
+`--strict` validates every `${...}` token before writing, so a typo fails with the template path and the
+diagnostic instead of rendering an empty string. Use it in CI, where a silently empty file is worse than a
+failure.
+
+Then call it from the build system you already use — a `dotnet tool` step, a Cake task, or a pipeline job.
+That keeps generation explicit and reversible: the engine never becomes part of your project's build graph.
+
 ## Common use cases
 
 - Generating Markdown, JSON, YAML, config files, or prompts

@@ -1,0 +1,42 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- The plugin manifests of this repository, in one place.
+         A package that ships a plugin must carry its manifest at the archive path
+         `lowlandtech/plugin.json` (and `lowlandtech/deployment.json`), because the
+         deployment discovers plugins by reading exactly that entry. The files
+         themselves live in `plugins/` rather than inside each project: they are
+         configuration, not source, and duplicating them per project gave this
+         repository three copies of the same contract with no single authority. -->
+    <TinyToolsPluginManifestRoot>$(MSBuildThisFileDirectory)plugins/</TinyToolsPluginManifestRoot>
+  </PropertyGroup>
+
+  <!-- One target per project, driven by a property rather than a path, so a project
+       declares *which* manifest it ships and never *where* the file sits. -->
+  <Target Name="PackTinyToolsPluginManifest" BeforeTargets="AssignTargetPaths"
+          Condition="'$(TinyToolsPluginManifest)' != ''">
+    <Error Condition="!Exists('$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).plugin.json')"
+           Text="The plugin manifest '$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).plugin.json' does not exist." />
+    <Error Condition="!Exists('$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).deployment.json')"
+           Text="The deployment descriptor '$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).deployment.json' does not exist." />
+    <ItemGroup>
+      <!-- The archive path is the contract and is not configurable.
+           Remove-then-add keeps the target idempotent: MSBuild can run it before both
+           AssignTargetPaths and packing, and a duplicated EmbeddedResource with the same
+           LogicalName fails the compiler with CS1508. -->
+      <None Remove="$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).plugin.json" />
+      <None Remove="$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).deployment.json" />
+      <EmbeddedResource Remove="$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).deployment.json" />
+      <EmbeddedResource Remove="$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).plugin.json" />
+      <None Include="$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).plugin.json"
+            Pack="true" PackagePath="lowlandtech/plugin.json" Visible="false" />
+      <None Include="$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).deployment.json"
+            Pack="true" PackagePath="lowlandtech/deployment.json" Visible="false" />
+      <EmbeddedResource Include="$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).deployment.json"
+                        LogicalName="lowlandtech/deployment.json" Visible="false" />
+      <EmbeddedResource Include="$(TinyToolsPluginManifestRoot)$(TinyToolsPluginManifest).plugin.json"
+                        LogicalName="lowlandtech/plugin.json" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -461,5 +461,11 @@ $RECYCLE.BIN/
 
 # VSIX containers are build output; the project and its manifest are the source.
 *.vsix
+
+# Local runtime state. The API creates this SQLite database on first run
+# (`Data Source=tinytools.db` in appsettings.json), so it is data, not source:
+# a database in the repository hands every clone whatever rows the last person
+# happened to have, and diffs a binary file nobody can review.
+/src/api/tinytools.db
 /src/api/tinytools.db-shm
 /src/api/tinytools.db-wal

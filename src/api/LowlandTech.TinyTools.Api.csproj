@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -17,6 +17,11 @@
     <PackageTags>lowlandtech tinytools templates backend</PackageTags>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- Which manifest this project ships; Directory.Build.targets places it at the archive path. -->
+    <TinyToolsPluginManifest>tinytools.api</TinyToolsPluginManifest>
+  </PropertyGroup>
+
   <ItemGroup>
     <None Remove="tinytools.db" />
     <None Remove="tinytools.db-shm" />
@@ -24,10 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="lowlandtech\plugin.json" Pack="true" PackagePath="lowlandtech\" />
-    <None Include="lowlandtech\deployment.json" Pack="true" PackagePath="lowlandtech\" />
-    <EmbeddedResource Include="lowlandtech\deployment.json" LogicalName="lowlandtech/deployment.json" />
-    <EmbeddedResource Include="lowlandtech\plugin.json" LogicalName="lowlandtech/plugin.json" />
   </ItemGroup>
 
   <ItemGroup>

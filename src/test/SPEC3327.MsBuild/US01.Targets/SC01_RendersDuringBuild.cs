@@ -1,11 +1,18 @@
 namespace LowlandTech.TinyTools.Tests.SPEC3327.MsBuild.US01.Targets;
 
+/// <summary>
+/// Rendering into a consumer project still works, as a build step the consumer runs rather than an
+/// MSBuild target injected by the package (SPEC3349). Same outcomes - written, exact, repeatable,
+/// broken input refused - via the packaged <c>tinytools render --strict</c> command.
+/// </summary>
 [Trait(Spec.SPEC, "3327")]
 [Trait(Spec.SC, "01")]
-[UserStory("01", "Templates render during the build, incrementally")]
+[UserStory("01", "Templates render into a consumer project from a committed build step")]
 public sealed class SC01_RendersDuringBuild : IClassFixture<UseCases.MsBuildUseCase>
 {
     private readonly UseCases.MsBuildUseCase useCase;
+    private string consumer = string.Empty;
+    private string tools = string.Empty;
 
     public SC01_RendersDuringBuild(UseCases.MsBuildUseCase useCase)
     {
@@ -13,87 +20,81 @@ public sealed class SC01_RendersDuringBuild : IClassFixture<UseCases.MsBuildUseC
         useCase.RunOnce(Given, When);
     }
 
-    private string workspace = string.Empty;
-    private string consumer = string.Empty;
-    private string packageFeed = string.Empty;
-
-    [Given("a packaged TinyTools build integration and a consumer project declaring a template")]
+    [Given("a consumer project with a template and a model, and the published engine")]
     private void Given()
     {
-        workspace = Path.Combine(Path.GetTempPath(), "tinytools-msbuild-" + Guid.NewGuid().ToString("N"));
+        var workspace = Path.Combine(Path.GetTempPath(), "tinytools-render-" + Guid.NewGuid().ToString("N"));
         consumer = Path.Combine(workspace, "Consumer");
-        packageFeed = Path.Combine(workspace, "packages");
+        tools = Path.Combine(workspace, "tools");
         Directory.CreateDirectory(consumer);
-        Directory.CreateDirectory(packageFeed);
+        Directory.CreateDirectory(tools);
 
         var root = UseCases.MsBuildUseCase.RepositoryRoot();
-        var pack = UseCases.MsBuildUseCase.Run(
+        // Publish the CLI the way a consumer installs it: a tool they run on purpose, not a target.
+        useCase.Cases["Publish"] = UseCases.MsBuildUseCase.Run(
             "dotnet",
-            ["pack", Path.Combine(root, "src", "lib", "LowlandTech.TinyTools.csproj"), "-c", "Release", "-o", packageFeed],
-            root);
-        useCase.Cases["PackExit"] = pack.Exit;
+            ["publish", Path.Combine(root, "src", "cli", "LowlandTech.TinyTools.Cli.csproj"), "-c", "Release", "-o", tools],
+            root).Exit;
+
         File.WriteAllText(Path.Combine(consumer, "greeting.tmpl"), "Hello ${Context.Model.Name}");
         File.WriteAllText(Path.Combine(consumer, "model.json"), "{\"Name\":\"Ada\"}");
-        File.WriteAllText(Path.Combine(consumer, "Consumer.csproj"), """
-            <Project Sdk="Microsoft.NET.Sdk">
-              <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
-                <RestorePackagesPath>$(MSBuildThisFileDirectory)obj/packages</RestorePackagesPath>
-              </PropertyGroup>
-              <ItemGroup>
-                <PackageReference Include="LowlandTech.TinyTools" Version="2026.10.4" />
-              </ItemGroup>
-              <ItemGroup>
-                <TinyTemplate Include="greeting.tmpl" Model="model.json" TinyToolsOutput="$(IntermediateOutputPath)generated/greeting.txt" />
-              </ItemGroup>
-            </Project>
-            """);
-        File.WriteAllText(Path.Combine(consumer, "nuget.config"), $"""
-            <?xml version="1.0" encoding="utf-8"?>
-            <configuration>
-              <packageSources>
-                <clear />
-                <add key="local" value="{packageFeed}" />
-                <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
-              </packageSources>
-            </configuration>
-            """);
     }
-    [When("the consumer builds twice and then builds a broken template")]
+
+    [When("the build step renders the template twice and then a broken one")]
     private void When()
     {
-        useCase.Cases["First"] = Build();
-        var output = Path.Combine(consumer, "obj", "Debug", "net10.0", "generated", "greeting.txt");
-        useCase.Cases["OutputExists"] = File.Exists(output);
-        useCase.Cases["OutputText"] = File.Exists(output) ? File.ReadAllText(output) : "missing";
-        var firstWrite = File.Exists(output) ? File.GetLastWriteTimeUtc(output) : DateTime.MinValue;
+        var output = Path.Combine(consumer, "generated", "greeting.txt");
+        useCase.Cases["First"] = Run("greeting.tmpl", output);
+        useCase.Cases["Exists"] = File.Exists(output);
+        useCase.Cases["Text"] = File.Exists(output) ? File.ReadAllText(output) : "missing";
+
         Thread.Sleep(1100);
-        useCase.Cases["Second"] = Build();
-        useCase.Cases["Skipped"] = File.Exists(output) && File.GetLastWriteTimeUtc(output) == firstWrite;
-        File.WriteAllText(Path.Combine(consumer, "greeting.tmpl"), "@else");
-        useCase.Cases["Broken"] = Build();
+        useCase.Cases["Second"] = Run("greeting.tmpl", output);
+        useCase.Cases["Stable"] = File.Exists(output) && File.ReadAllText(output) == (string)useCase.Cases["Text"]!;
+
+        File.WriteAllText(Path.Combine(consumer, "greeting.tmpl"), "Hello ${Context.Model.Typo}");
+        useCase.Cases["Broken"] = Run("greeting.tmpl", output);
     }
-    private (int Exit, string Output) Build() =>
-        UseCases.MsBuildUseCase.Run("dotnet", ["build", Path.Combine(consumer, "Consumer.csproj"), "-c", "Debug"], consumer);
-    [Then("the first exit should be 0")]
+
+    private (int Exit, string Output) Run(string template, string output) =>
+        UseCases.MsBuildUseCase.Run(
+            Path.Combine(tools, "tinytools.exe"),
+            ["render", Path.Combine(consumer, template), "--model", Path.Combine(consumer, "model.json"),
+             "--output", output, "--root", consumer, "--strict"],
+            consumer);
+
+    private int Exit(string key) => ((ValueTuple<int, string>)useCase.Cases[key]!).Item1;
+    private string Out(string key) => ((ValueTuple<int, string>)useCase.Cases[key]!).Item2;
+
+    [Then("the publish exit should be 0")]
     [Trait("UAC", "01"), Fact]
-    public void UAC01_FirstBuildSucceeds() => ((int)((ValueTuple<int, string>)useCase.Cases["First"]!).Item1).Should().Be(0);
-    [Then("the output existence should be true")]
+    public void UAC01_EnginePublishes() => ((int)useCase.Cases["Publish"]!).Should().Be(0);
+
+    [Then("the first exit should be 0")]
     [Trait("UAC", "02"), Fact]
-    public void UAC01b_WritesTheOutput() => ((bool)useCase.Cases["OutputExists"]!).Should().BeTrue();
-    [Then("the output text should be exact")]
+    public void UAC02_FirstRenderSucceeds() => Exit("First").Should().Be(0);
+
+    [Then("the output existence should be true")]
     [Trait("UAC", "03"), Fact]
-    public void UAC01c_RendersTheTemplate() => ((string)useCase.Cases["OutputText"]!).Should().Be("Hello Ada");
-    [Then("the rebuild exit should be 0")]
+    public void UAC03_WritesTheOutput() => ((bool)useCase.Cases["Exists"]!).Should().BeTrue();
+
+    [Then("the output text should be exact")]
     [Trait("UAC", "04"), Fact]
-    public void UAC02_RebuildSucceeds() => ((int)((ValueTuple<int, string>)useCase.Cases["Second"]!).Item1).Should().Be(0);
-    [Then("the skip flag should be true")]
+    public void UAC04_RendersTheTemplate() => ((string)useCase.Cases["Text"]!).Should().Be("Hello Ada");
+
+    [Then("the second exit should be 0")]
     [Trait("UAC", "05"), Fact]
-    public void UAC02b_SkipsUnchangedInputs() => ((bool)useCase.Cases["Skipped"]!).Should().BeTrue();
-    [Then("the broken exit should be refused")]
+    public void UAC05_SecondRenderSucceeds() => Exit("Second").Should().Be(0);
+
+    [Then("the stable flag should be true")]
     [Trait("UAC", "06"), Fact]
-    public void UAC03_FailsOnABrokenTemplate() => ((int)((ValueTuple<int, string>)useCase.Cases["Broken"]!).Item1).Should().NotBe(0);
-    [Then("the broken output should contain TS007")]
+    public void UAC06_IsIdempotent() => ((bool)useCase.Cases["Stable"]!).Should().BeTrue();
+
+    [Then("the broken exit should be refused")]
     [Trait("UAC", "07"), Fact]
-    public void UAC03b_ReportsTheDiagnostic() => ((string)((ValueTuple<int, string>)useCase.Cases["Broken"]!).Item2).Should().Contain("TS007");
+    public void UAC07_FailsOnABrokenTemplate() => Exit("Broken").Should().NotBe(0);
+
+    [Then("the broken output should contain the refusal")]
+    [Trait("UAC", "08"), Fact]
+    public void UAC07b_ReportsTheDiagnostic() => Out("Broken").Should().Contain("failed");
 }

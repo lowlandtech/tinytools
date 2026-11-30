@@ -20,11 +20,18 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
     private readonly TinyTemplateEngine _engine = engine ?? new TinyTemplateEngine();
 
     /// <summary>Renders one template file to <paramref name="outputPath"/>.</summary>
+    /// <param name="strict">
+    /// When true, every <c>${...}</c> token is validated before any output is written, so a typo
+    /// fails with its own line and column instead of rendering an empty string. This is what made
+    /// the removed MSBuild target trustworthy, so it is exposed here rather than lost with it
+    /// (SPEC3349): a build step must be able to refuse a broken template just as loudly.
+    /// </param>
     public TemplateRenderResult Render(
         string templatePath,
         string? modelPath,
         string outputPath,
-        string root)
+        string root,
+        bool strict = false)
     {
         if (string.IsNullOrWhiteSpace(templatePath)) throw new ArgumentException("A template path is required.", nameof(templatePath));
         if (string.IsNullOrWhiteSpace(outputPath)) throw new ArgumentException("An output path is required.", nameof(outputPath));
@@ -62,7 +69,8 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
         try
         {
             var context = new ExecutionContext { Model = model };
-            rendered = _engine.Render(template, context);
+            var options = strict ? TemplateRenderOptions.Strict : TemplateRenderOptions.Lenient;
+            rendered = _engine.Render(template, context, options);
         }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException)
         {

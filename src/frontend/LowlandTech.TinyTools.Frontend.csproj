@@ -22,6 +22,11 @@
     <StaticWebAssetBasePath>_content/LowlandTech.TinyTools.Frontend</StaticWebAssetBasePath>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- Which manifest this project ships; Directory.Build.targets places it at the archive path. -->
+    <TinyToolsPluginManifest>tinytools.frontend</TinyToolsPluginManifest>
+  </PropertyGroup>
+
   <ItemGroup>
     <SupportedPlatform Include="browser" />
   </ItemGroup>
@@ -30,10 +35,6 @@
     <!-- The plugin descriptor travels with the package twice: packed so a host can read it from
          the archive, and embedded so a composed host can read it without touching disk. The asset
          root is the same prefix every declared stylesheet and script uses. -->
-    <None Include="lowlandtech\plugin.json" Pack="true" PackagePath="lowlandtech\" />
-    <None Include="lowlandtech\deployment.json" Pack="true" PackagePath="lowlandtech\" />
-    <EmbeddedResource Include="lowlandtech\deployment.json" LogicalName="lowlandtech/deployment.json" />
-    <EmbeddedResource Include="lowlandtech\plugin.json" LogicalName="lowlandtech/plugin.json" />
   </ItemGroup>
 
   <ItemGroup>

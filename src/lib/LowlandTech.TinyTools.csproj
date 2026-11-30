@@ -67,14 +67,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The MSBuild integration: a target that renders declared template items, plus the task
-         assembly it loads. Packed into buildTransitive so a consumer inherits it by referencing
-         the package, with no extra reference to add. -->
-    <None Include="Build\LowlandTech.TinyTools.targets" Pack="true" PackagePath="buildTransitive\" />
-    <None Include="Build\LowlandTech.TinyTools.targets" Pack="true" PackagePath="build\" />
-    <None Include="..\build\bin\$(Configuration)\net10.0\LowlandTech.TinyTools.Build.dll" Pack="true" PackagePath="buildTransitive\tools\" Visible="false" />
-    <None Remove="bin\Debug\net10.0\LowlandTech.TinyTools.dll" />
-    <None Include="bin\$(Configuration)\net10.0\LowlandTech.TinyTools.dll" Pack="true" PackagePath="buildTransitive\tools\" Visible="false" />
+    <!--
+      This package is an engine and nothing else. It previously carried an MSBuild integration -
+      a .targets file plus a task assembly, packed into buildTransitive/ - so that a consumer
+      could render templates during their own build. That was removed deliberately (SPEC3349):
+      a library that renders strings should not be evaluated as part of someone else's build
+      graph, and shipping a build target means reasoning about their configuration forever.
+      Generating files is now a build step the consumer runs on purpose: `tinytools render`, or
+      the Cake target, which produce the same output without being injected.
+    -->
   </ItemGroup>
 
   <ItemGroup>
@@ -99,16 +100,10 @@
   </Target>
 
   <!--
-    The MSBuild task assembly is packed from src/build's output, so packing has to produce it.
-    Without this dependency the package built only on a machine that had already built the task:
-    a clean runner failed with "Could not find a part of the path .../src/build/bin/Release/net10.0",
-    which is what the hosted CI caught. A project reference is not usable here because src/build
-    targets net10.0 while this project also targets netstandard2.1 and net8.0, so the task is
-    built explicitly before the package is generated.
+    The pack-time build of the MSBuild task was removed with the task itself (SPEC3349). Nothing
+    here builds another project before packing any more, so a clean runner packs exactly what it
+    compiled.
   -->
-  <Target Name="BuildTemplateTaskBeforePack" BeforeTargets="GenerateNuspec">
-    <MSBuild Projects="..\build\LowlandTech.TinyTools.Build.csproj" Targets="Restore;Build" Properties="Configuration=$(Configuration);NoBuild=false" />
-  </Target>
 
   <ItemGroup>
     <PackageReference Include="Ardalis.GuardClauses" Version="5.0.0" />
