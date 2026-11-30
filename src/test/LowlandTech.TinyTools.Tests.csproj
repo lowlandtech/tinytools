@@ -90,6 +90,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<None Include="..\frontend\wwwroot\wi.css" Link="wi.css" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<None Update="files.zip">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
 		</None>

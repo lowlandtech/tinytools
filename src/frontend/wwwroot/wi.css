@@ -63,12 +63,12 @@
 /* The scope picker in the header: the list's filter, kept off the row. */
 .wi-scope-btn:hover{background:var(--dsw-alias-bg-layer-2)}
 /* The picker: one control, the same in Boards and here. */
-.wi-picker{position:relative;flex:none}
+.wi-picker{position:relative;flex:none;align-self:flex-start}
 .wi-picker-trigger{display:inline-flex;align-items:center;gap:6px;max-width:240px;border:.5px solid var(--dsw-alias-border-l1);background:transparent;border-radius:8px;padding:5px 9px;font-size:12.5px;cursor:pointer}
 .wi-picker-trigger:hover{background:var(--dsw-alias-bg-layer-2)}
 .wi-picker-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wi-picker-caret{font-size:10px;color:var(--dsw-alias-label-secondary)}
-.wi-picker-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;width:280px;max-height:340px;display:flex;flex-direction:column;gap:6px;padding:8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.28))}
+.wi-picker-menu{position:absolute;top:calc(100% + 6px);left:0;right:auto;z-index:40;width:280px;max-height:340px;display:flex;flex-direction:column;gap:6px;padding:8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.28))}
 .wi-picker-input{width:100%}
 .wi-picker-list{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto}
 .wi-picker-empty{margin:0;padding:8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
