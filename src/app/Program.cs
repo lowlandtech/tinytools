@@ -34,7 +34,12 @@ var app = builder.Build();
 app.UseStaticFiles();
 app.UseAntiforgery();
 
+// MapRazorComponents discovers @page components in App's own assembly, and this host has none:
+// every page lives in the frontend package, which Router already searches. Without the additional
+// assembly the host listened, served static assets and answered every route with a bare 404 and a
+// zero-length body - the pages existed but were never registered as endpoints.
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode()
+    .AddAdditionalAssemblies(typeof(TemplatesPage).Assembly);
 
 await app.RunAsync();
