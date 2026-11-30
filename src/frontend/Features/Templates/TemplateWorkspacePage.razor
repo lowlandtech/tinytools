@@ -19,11 +19,11 @@
     to that instance re-renders the slot.
 *@
 <SidebarProvider>
-    <div class="flex min-h-screen">
+    <div class="flex min-h-screen bg-background text-foreground">
 
         <Sidebar>
             <SidebarHeader>
-                <span class="text-lg font-semibold">Templates</span>
+                <span class="text-lg font-semibold text-foreground">Templates</span>
             </SidebarHeader>
             <SidebarContent>
                 <SidebarGroup>
@@ -52,7 +52,7 @@
         </Sidebar>
 
         <SidebarInset>
-            <main class="flex-1 px-6 py-4">
+            <main class="flex-1 px-6 py-4 bg-background">
 
                 @if (_error is not null)
                 {
@@ -69,7 +69,7 @@
                 }
                 else
                 {
-                    <h1 class="text-xl font-semibold" data-slot="version-name">@Store.State.CurrentVersion.Name</h1>
+                    <h1 class="text-xl font-semibold text-foreground" data-slot="version-name">@Store.State.CurrentVersion.Name</h1>
 
                     @* The form is composed from the library's primitives, driven by the version's
                        own content/data/text - there is no DynamicForm to bind to. Each FormField is

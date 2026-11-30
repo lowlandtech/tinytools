@@ -1,7 +1,35 @@
 @import "tailwindcss";
+@import "./variables.css";
 
-/* The Razor sources that contribute class names to this host. */
 @source "../../Components/**/*.razor";
-@source "../../Features/**/*.razor";
 @source "../../../frontend/**/*.razor";
 @source "../../../frontend/**/*.cs";
+
+/*
+    The theme comes from the shared shell, not from this host: variables.css is the same token
+    layer lowlandtech/develop and lowlandtech/harness use, so a component copied between products
+    looks the same in each. It carries the palette (--background, --primary, --sidebar, …) and the
+    `@theme inline` block that maps those names onto Tailwind colour utilities, which is what makes
+    `bg-background`, `text-foreground` and `border-border` resolve at all.
+*/
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-size: 17px;
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
