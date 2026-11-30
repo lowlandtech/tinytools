@@ -43,3 +43,10 @@ app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(typeof(TemplatesPage).Assembly);
 
 await app.RunAsync();
+
+/// <summary>
+/// A marker for the test host: <c>WebApplicationFactory&lt;T&gt;</c> binds to a type in the
+/// entry assembly, and a top-level <c>Program</c> is internal. Naming the marker keeps the host
+/// discoverable without making the generated Program public.
+/// </summary>
+public sealed class TinyToolsAppMarker;
