@@ -27,6 +27,12 @@ internal sealed class TemplateLibraryStub(params Template[] templates) : ITempla
     public Task<Template?> UpdateAsync(Template template, CancellationToken ct = default)
         => Task.FromResult<Template?>(template);
 
+    public Task<TemplateVersion?> CreateVersionAsync(Guid templateId, TemplateVersionDraft draft, CancellationToken ct = default)
+        => Task.FromResult<TemplateVersion?>(null);
+
+    public Task<bool> SetVersionDefaultAsync(Guid templateId, Guid versionId, TemplateVersionDefaultChange change, CancellationToken ct = default)
+        => Task.FromResult(false);
+
     public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
         => Task.FromResult(templates.Any(template => template.Id == id));
 

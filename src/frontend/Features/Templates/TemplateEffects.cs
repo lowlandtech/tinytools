@@ -28,6 +28,19 @@ public interface ITemplateStore
 /// </summary>
 public sealed class TemplateEffects(ITemplateLibrary library)
 {
+    public async Task<TemplateVersion> CreateVersionAsync(Guid templateId, TemplateVersionDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        return await library.CreateVersionAsync(templateId, draft, ct)
+               ?? throw new InvalidOperationException("The template no longer exists.");
+    }
+
+    public async Task SetVersionDefaultAsync(Guid templateId, Guid versionId, bool isDefault, CancellationToken ct = default)
+    {
+        var changed = await library.SetVersionDefaultAsync(templateId, versionId, new TemplateVersionDefaultChange(isDefault), ct);
+        if (!changed) throw new InvalidOperationException("The template version no longer exists.");
+    }
+
     /// <summary>Loads the library and caches every version with its template.</summary>
     public async Task LoadAsync(ITemplateStore store, CancellationToken ct = default)
     {

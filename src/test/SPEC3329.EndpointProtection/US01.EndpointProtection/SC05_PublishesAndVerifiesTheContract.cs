@@ -46,9 +46,9 @@ public sealed class SC05_PublishesAndVerifiesTheContract : IAsyncLifetime, IClas
     public ValueTask InitializeAsync() { useCase.RunOnce(Given, () => WhenAsync().GetAwaiter().GetResult()); return ValueTask.CompletedTask; }
     public ValueTask DisposeAsync() { _host?.Dispose(); return ValueTask.CompletedTask; }
 
-    [Then("the published operations should have count 7")]
+    [Then("the published operations should have count 9")]
     [Trait("UAC", "01"), Fact]
-    public void UAC01_PublishesEveryOperation() => ((string[])useCase.Cases["Operations"]!).Should().HaveCount(7);
+    public void UAC01_PublishesEveryOperation() => ((string[])useCase.Cases["Operations"]!).Should().HaveCount(9);
 
     [Then("the missing identifiers should have count 0")]
     [Trait("UAC", "02"), Fact]

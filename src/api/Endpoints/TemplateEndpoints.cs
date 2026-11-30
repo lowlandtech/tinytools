@@ -46,6 +46,12 @@ public static class TemplateEndpoints
         group.MapDelete("/{id:guid}", DeleteTemplate)
             .WithName("DeleteTemplate")
             .WithDescription("Delete a template with its versions.");
+        group.MapPost("/{templateId:guid}/versions", CreateTemplateVersion)
+            .WithName("CreateTemplateVersion")
+            .WithDescription("Create a numbered version under a template.");
+        group.MapPut("/{templateId:guid}/versions/{versionId:guid}/default", SetTemplateVersionDefault)
+            .WithName("SetTemplateVersionDefault")
+            .WithDescription("Set or clear the template's default version.");
         group.MapPost("/render", RenderTemplate)
             .WithName("RenderTemplate")
             .WithDescription("Render a template with a JSON model using ${Context.xxx} and ${name} syntax.");
@@ -62,6 +68,8 @@ public static class TemplateEndpoints
         context.Map("POST", "/", (Func<Template, ITemplateLibrary, IdempotencyStore, HttpContext, CancellationToken, Task<IResult>>)CreateTemplate);
         context.Map("PUT", "/{id:guid}", (Func<Guid, Template, ITemplateLibrary, TinyToolsDbContext, HttpContext, CancellationToken, Task<IResult>>)UpdateTemplate);
         context.Map("DELETE", "/{id:guid}", (Func<Guid, ITemplateLibrary, HttpContext, CancellationToken, Task<IResult>>)DeleteTemplate);
+        context.Map("POST", "/{templateId:guid}/versions", (Func<Guid, TemplateVersionDraft, ITemplateLibrary, HttpContext, CancellationToken, Task<IResult>>)CreateTemplateVersion);
+        context.Map("PUT", "/{templateId:guid}/versions/{versionId:guid}/default", (Func<Guid, Guid, TemplateVersionDefaultChange, ITemplateLibrary, HttpContext, CancellationToken, Task<IResult>>)SetTemplateVersionDefault);
         context.Map("POST", "/render", (Func<RenderRequest, ITemplateExecutor, HttpContext, IResult>)RenderTemplate);
         context.Map("POST", "/versions/{id:guid}/validate", (Func<Guid, ITemplateLibrary, HttpContext, CancellationToken, Task<IResult>>)ValidateTemplateVersion);
     }
@@ -147,6 +155,26 @@ public static class TemplateEndpoints
     {
         TemplateConditions.DeclareUncacheable(context);
         return await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound();
+    }
+
+    private static async Task<IResult> CreateTemplateVersion(
+        Guid templateId, TemplateVersionDraft draft, ITemplateLibrary service, HttpContext context, CancellationToken ct)
+    {
+        TemplateConditions.DeclareUncacheable(context);
+        var version = await service.CreateVersionAsync(templateId, draft, ct);
+        return version is null
+            ? Results.NotFound()
+            : Results.Created($"/api/templates/{templateId}/versions/{version.Id}", version.ToResponse());
+    }
+
+    private static async Task<IResult> SetTemplateVersionDefault(
+        Guid templateId, Guid versionId, TemplateVersionDefaultChange change,
+        ITemplateLibrary service, HttpContext context, CancellationToken ct)
+    {
+        TemplateConditions.DeclareUncacheable(context);
+        return await service.SetVersionDefaultAsync(templateId, versionId, change, ct)
+            ? Results.NoContent()
+            : Results.NotFound();
     }
 
     private static IResult RenderTemplate(RenderRequest request, ITemplateExecutor executor, HttpContext context)

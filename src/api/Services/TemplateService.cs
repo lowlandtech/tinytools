@@ -66,6 +66,41 @@ public sealed class TemplateService(TinyToolsDbContext database, ITemplateExecut
         return template;
     }
 
+    public async Task<TemplateVersion?> CreateVersionAsync(Guid templateId, TemplateVersionDraft draft, CancellationToken ct = default)
+    {
+        var template = await database.Templates.Include(row => row.Versions)
+            .FirstOrDefaultAsync(row => row.Id == templateId, ct);
+        if (template is null) return null;
+
+        var version = new TemplateVersion
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = templateId,
+            Name = $"v{template.Versions.Select(VersionNumber).DefaultIfEmpty(0).Max() + 1}",
+            Content = draft.Content,
+            Json = draft.Json,
+            Text = draft.Text,
+            DataType = draft.DataType,
+            IsActive = false,
+        };
+        database.TemplateVersions.Add(version);
+        await database.SaveChangesAsync(ct);
+        return version;
+    }
+
+    public async Task<bool> SetVersionDefaultAsync(Guid templateId, Guid versionId, TemplateVersionDefaultChange change, CancellationToken ct = default)
+    {
+        var template = await database.Templates.Include(row => row.Versions)
+            .FirstOrDefaultAsync(row => row.Id == templateId, ct);
+        if (template is null || template.Versions.All(version => version.Id != versionId)) return false;
+
+        foreach (var version in template.Versions)
+            version.IsActive = change.IsDefault && version.Id == versionId;
+
+        await database.SaveChangesAsync(ct);
+        return true;
+    }
+
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
     {
         var template = await database.Templates.FindAsync([id], ct);
@@ -82,6 +117,14 @@ public sealed class TemplateService(TinyToolsDbContext database, ITemplateExecut
     /// </summary>
     public Task<string> RenderAsync(string template, string json, CancellationToken ct = default) =>
         Task.FromResult(executor.Render(template, json));
+
+    private static int VersionNumber(TemplateVersion version) =>
+        version.Name.Length > 1
+        && version.Name[0] is 'v' or 'V'
+        && int.TryParse(version.Name.AsSpan(1), out var number)
+            ? number
+            : 0;
+
     public async Task<TemplateValidation?> ValidateVersionAsync(Guid versionId, CancellationToken ct = default)
     {
         var version = await database.TemplateVersions.FindAsync([versionId], ct);
