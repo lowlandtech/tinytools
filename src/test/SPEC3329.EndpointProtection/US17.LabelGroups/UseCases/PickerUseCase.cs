@@ -125,7 +125,22 @@ public sealed class PickerUseCase : IAsyncLifetime
         Results["SeededId"] = template.Id;
         Results["ApiLabels"] = (await box.ReadAllAsync()).FirstOrDefault(t => t.Id == template.Id)?.Labels.Count ?? -1;
         Results["BodyText"] = (await page.Locator("body").InnerTextAsync())[..Math.Min(400, (await page.Locator("body").InnerTextAsync()).Length)];
-        await page.Locator($"[data-template-id='{template.Id}']").ClickAsync();
+        // The card is looked for without throwing: a missing card is the thing under diagnosis, and an
+        // exception out of the fixture would hide the reason instead of reporting it.
+        var card = page.Locator($"[data-template-id='{template.Id}']");
+        try
+        {
+            await card.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 8000 });
+            Results["CardVisible"] = true;
+        }
+        catch (TimeoutException)
+        {
+            Results["CardVisible"] = false;
+            Results["BodyText"] = (await page.Locator("body").InnerTextAsync()).Replace("\n", " | ").Replace("\r", "");
+            return;
+        }
+
+        await card.ClickAsync();
         await page.Locator("[data-slot='drawer']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
 
         Results["TriggerPresent"] = await page.Locator("[data-slot='label-picker-trigger']").CountAsync() == 1;
