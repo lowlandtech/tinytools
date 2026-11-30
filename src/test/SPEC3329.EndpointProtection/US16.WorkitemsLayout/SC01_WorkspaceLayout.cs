@@ -49,21 +49,24 @@ public sealed class SC01_WorkspaceLayout : IClassFixture<LayoutCaptureUseCase>
     [Trait("UAC", "06"), Fact]
     public void UAC06_TheCaptureWasWritten() => File.Exists((string)useCase.Results["Screenshot"]!).Should().BeTrue();
 
-    [Then("the list width should increase after dragging the splitter right")]
+    [Then("the list width increase after dragging should be true")]
     [Trait("UAC", "08"), Fact]
-    public void UAC08_DraggingTheSplitterResizesTheList() =>
-        ((float)useCase.Results["ListWidthAfterDrag"]!).Should().BeGreaterThan((float)useCase.Results["ListWidthBeforeDrag"]! + 100);
+    public void UAC08_DraggingTheSplitterResizesTheList() => useCase.Results["ListWidthIncreasedAfterDrag"].Should().Be(true);
 
-    [Then("the split percentage should reach the lower bound")]
+    [Then("the split percent at lower bound should be 25")]
     [Trait("UAC", "09"), Fact]
     public void UAC09_TheMinimumWidthIsEnforced() => useCase.Results["SplitPercentAtLowerBound"].Should().Be("25");
 
-    [Then("the split percentage should reach the upper bound")]
+    [Then("the split percent at upper bound should be 80")]
     [Trait("UAC", "10"), Fact]
     public void UAC10_TheMaximumWidthIsEnforced() => useCase.Results["SplitPercentAtUpperBound"].Should().Be("80");
 
-    [Then("the keyboard should resize the list")]
+    [Then("the split percent after keyboard should be 78")]
     [Trait("UAC", "11"), Fact]
     public void UAC11_TheSplitterSupportsKeyboardResize() => useCase.Results["SplitPercentAfterKeyboard"].Should().Be("78");
+
+    [Then("the search input after Enter should be empty")]
+    [Trait("UAC", "12"), Fact]
+    public void UAC12_EnterClearsTheCommandBarSearch() => ((string)useCase.Results["SearchInputAfterEnter"]!).Should().BeEmpty();
 }
 #endif
