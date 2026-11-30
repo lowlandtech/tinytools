@@ -31,7 +31,11 @@ builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Templates.ITe
 
 var app = builder.Build();
 
-app.UseStaticFiles();
+// MapStaticAssets, not UseStaticFiles: it is what .NET 10 uses to serve the framework's own
+// assets with their fingerprints, and it is what the shared shell uses. Without it the Blazor
+// script and its framework files are not served the way the interactive runtime expects, so the
+// page renders but never hydrates and every click is a no-op in the browser.
+app.MapStaticAssets();
 app.UseAntiforgery();
 
 // MapRazorComponents discovers @page components in App's own assembly, and this host has none:

@@ -32,5 +32,8 @@ internal sealed class TemplateLibraryStub(params Template[] templates) : ITempla
 
     public Task<TemplateValidation> ValidateVersionAsync(Guid versionId, CancellationToken ct = default)
         => Task.FromResult(new TemplateValidation(true, "output", "output"));
+
+    public Task<string> RenderAsync(string template, string json, CancellationToken ct = default) =>
+        Task.FromResult(template);
 }
 #endif

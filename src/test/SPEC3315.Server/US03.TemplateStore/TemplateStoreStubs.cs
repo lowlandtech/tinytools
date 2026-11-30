@@ -58,5 +58,8 @@ public sealed class StubLibrary : ITemplateLibrary
         if (ValidationFailure is not null) throw ValidationFailure;
         return Task.FromResult(Validation);
     }
+
+    public Task<string> RenderAsync(string template, string json, CancellationToken ct = default) =>
+        Task.FromResult(template);
 }
 #endif

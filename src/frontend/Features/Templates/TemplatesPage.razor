@@ -13,14 +13,51 @@
 <div class="flex items-center justify-between gap-4 py-4">
     <h1 class="text-xl font-semibold text-foreground">Templates</h1>
     <div class="flex items-center gap-2">
-        <Button Variant="outline" Size="sm" @onclick="RefreshAsync">Refresh</Button>
-        <Button Variant="default" Size="sm" @onclick="BeginCreate">New template</Button>
+        <Button Variant="outline" Size="sm" OnClick="@RefreshAsync">Refresh</Button>
+        <Button Variant="default" Size="sm" OnClick="@BeginCreate">New template</Button>
     </div>
 </div>
 
 @if (_error is not null)
 {
     <p class="alert alert-destructive" role="alert">@_error</p>
+}
+
+@*
+    The create form is rendered from the store's create context. Before this, BeginCreate()
+    dispatched TemplateSetCreateContext and nothing read it, so the button did nothing visible:
+    the state was written for a form no component rendered.
+*@
+@if (Store.State.IsCreatingTemplate)
+{
+    @*
+        EditForm, not a raw <form>. Blazor's EditForm owns its own event handling and re-renders
+        after a handler runs, whereas a plain form depends on the browser's submit path: the
+        handler fired, the store changed, and the component did not re-render, so the form never
+        appeared downstream. The submit control is a click handler rather than a reliance on
+        browser submit, which is what "the state changed but nothing rendered" actually looks like.
+    *@
+    <EditForm Model="_createModel"
+              class="mb-4 flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
+              data-slot="create-form"
+              OnSubmit="CreateAsync">
+        <DataAnnotationsValidator />
+        <label class="text-sm font-semibold text-foreground" for="new-template-name">New template</label>
+        <InputText id="new-template-name"
+                   data-slot="create-name"
+                   class="rounded border border-input bg-background p-2 text-sm text-foreground"
+                   @bind-Value="_createModel.Name"
+                   placeholder="Template name" />
+        <div class="flex items-center gap-2">
+            <Button Variant="default" Size="sm"
+                    Disabled="@(string.IsNullOrWhiteSpace(_createModel.Name))"
+                    data-slot="create-submit"
+                    OnClick="@CreateAsync">
+                Create
+            </Button>
+            <Button Variant="outline" Size="sm" OnClick="@CancelCreate" data-slot="create-cancel">Cancel</Button>
+        </div>
+    </EditForm>
 }
 
 <DataGrid TItem="Template" Items="@Store.State.AllItems" EmptyText="No templates yet.">
@@ -35,6 +72,7 @@
 
 @code {
     private string? _error;
+    private readonly CreateTemplateModel _createModel = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -44,7 +82,35 @@
 
     private async Task RefreshAsync() => await LoadAsync();
 
-    private void BeginCreate() => Store.Dispatch(new TemplateSetCreateContext("templates", "template", null));
+    // The markup sets the flag: opening the form is an explicit state transition, so the moment it
+    // is set a render cycle makes the form available to the downstream interactivity that fills it.
+    private void BeginCreate() => Store.Dispatch(new TemplateSetCreating(true));
+
+    private void CancelCreate()
+    {
+        _createModel.Name = string.Empty;
+        Store.Dispatch(new TemplateSetCreating(false));
+    }
+
+    /// <summary>
+    /// Creates the template through the library and reloads, so the grid shows what the server
+    /// now holds rather than what the page hoped it created.
+    /// </summary>
+    private async Task CreateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_createModel.Name)) return;
+
+        try
+        {
+            await Effects.CreateTemplateAsync(Store, _createModel.Name.Trim());
+            _createModel.Name = string.Empty;
+            _error = null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            _error = $"The template could not be created: {exception.Message}";
+        }
+    }
 
     private async Task LoadAsync()
     {

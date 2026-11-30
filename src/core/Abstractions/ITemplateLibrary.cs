@@ -24,6 +24,15 @@ public interface ITemplateLibrary
     /// fails with a named error when the version carries no test data.
     /// </summary>
     Task<TemplateValidation> ValidateVersionAsync(Guid versionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Renders a template body against its data and returns the produced text.
+    ///
+    /// Separate from <see cref="ValidateVersionAsync"/> on purpose: validation compares against a
+    /// stored expectation, while rendering shows what the engine produces for arbitrary content
+    /// the user is still editing. A refusal throws with the engine's own message.
+    /// </summary>
+    Task<string> RenderAsync(string template, string json, CancellationToken ct = default);
 }
 
 /// <summary>The outcome of rendering a version and comparing it with its expected text.</summary>

@@ -35,6 +35,7 @@
                                   GetKey="@(slot => slot.Key)"
                                   GetText="@(slot => slot.Label)"
                                   HasChildren="@(slot => slot.VersionCount > 0)"
+                                  SelectionMode="TreeViewSelectionMode.Single"
                                   SelectedKeys="@_selectedKeys"
                                   SelectedKeysChanged="@OnSelectedKeysChanged">
                             <ItemTemplate Context="node">
@@ -47,7 +48,28 @@
                 </SidebarGroup>
             </SidebarContent>
             <SidebarFooter>
-                <Button Variant="default" Size="sm" Disabled="@(Store.State.SelectedNodeKey is null)" @onclick="DeleteAsync">Delete</Button>
+                @*
+                    Deleting asks first. Removing a template without a confirmation is a data-loss
+                    path a misclick can trigger, and the journey asserts the confirmation exists
+                    rather than trusting that it does.
+                *@
+                @if (_confirmDelete)
+                {
+                    <div class="flex flex-col gap-2" data-slot="delete-confirm">
+                        <span class="text-sm text-foreground">Delete this template?</span>
+                        <div class="flex items-center gap-2">
+                            <Button Variant="destructive" Size="sm" data-slot="delete-yes" OnClick="@ConfirmDeleteAsync">Delete</Button>
+                            <Button Variant="outline" Size="sm" data-slot="delete-no" OnClick="@CancelDelete">Cancel</Button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <Button Variant="default" Size="sm"
+                            Disabled="@(Store.State.SelectedNodeKey is null)"
+                            data-slot="delete"
+                            OnClick="@BeginDelete">Delete</Button>
+                }
             </SidebarFooter>
         </Sidebar>
 
@@ -105,8 +127,11 @@
                     }
 
                     <div class="flex items-center gap-2 pt-2">
-                        <Button Variant="outline" Size="sm" Disabled="@Store.State.IsValidating" @onclick="ValidateAsync">
+                        <Button Variant="outline" Size="sm" Disabled="@Store.State.IsValidating" OnClick="@ValidateAsync">
                             @(Store.State.IsValidating ? "Validating…" : "Validate")
+                        </Button>
+                        <Button Variant="outline" Size="sm" Disabled="@Store.State.IsRendering" OnClick="@RenderAsync">
+                            @(Store.State.IsRendering ? "Rendering…" : "Render")
                         </Button>
                         @*
                             Save is bound to the store's own verdict, never to a local flag.
@@ -117,8 +142,20 @@
                                 Disabled="@(!Store.State.CanSave)"
                                 data-slot="save"
                                 data-can-save="@Store.State.CanSave"
-                                @onclick="SaveAsync">Save</Button>
+                                OnClick="@SaveAsync">Save</Button>
                     </div>
+
+                    @if (Store.State.RenderError is not null)
+                    {
+                        <p class="alert alert-destructive" role="alert" data-slot="render-error">@Store.State.RenderError</p>
+                    }
+                    else if (Store.State.RenderedOutput is not null)
+                    {
+                        @* The engine's own output, shown verbatim: the point of rendering is to
+                           see what will be generated, not a summary of it. *@
+                        <pre data-slot="render-output"
+                             class="mt-2 overflow-auto rounded-lg border border-border bg-card p-4 text-sm text-foreground">@Store.State.RenderedOutput</pre>
+                    }
                 }
             </main>
         </SidebarInset>
@@ -127,6 +164,7 @@
 
 @code {
     private string? _error;
+    private bool _confirmDelete;
     private IReadOnlyList<TemplateTreeSlot> _roots = [];
     private readonly Dictionary<string, TemplateTreeSlot> _slots = new(StringComparer.Ordinal);
     private IReadOnlyList<string> _selectedKeys = [];
@@ -201,21 +239,46 @@
         _selectedKeys = Store.State.SelectedNodeKey is { } selected ? [selected] : [];
     }
 
-    private static IEnumerable<TemplateTreeSlot> GetChildren(TemplateTreeSlot parent) => [];
+    private IEnumerable<TemplateTreeSlot> GetChildren(TemplateTreeSlot parent)
+    {
+        if (parent.NodeType != "template") return [];
+        var template = Store.State.AllItems.FirstOrDefault(item => item.Id == parent.EntityId);
+        return template is null
+            ? []
+            : template.Versions.Select(version => _slots[$"version:{version.Id}"]);
+    }
 
-    private void OnSelectedKeysChanged(IReadOnlyList<string> keys)
+    /// <summary>
+    /// Selects a node and loads what the editor needs.
+    ///
+    /// The reducer deliberately leaves <c>TemplateSelectNode =&gt; state</c> for an effect to handle,
+    /// and <see cref="TemplateEffects.SelectNodeAsync"/> dispatches both
+    /// <c>TemplateNodeSelected</c> and <c>TemplateVersionsLoaded</c>. Dispatching the bare action
+    /// here - as this page used to - left the editor empty, which is why a version could not be
+    /// edited even though everything downstream worked.
+    /// </summary>
+    private async Task OnSelectedKeysChanged(IReadOnlyList<string> keys)
     {
         var key = keys.Count > 0 ? keys[0] : null;
         if (key is null) return;
 
         var slot = _slots[key];
-        Store.Dispatch(new TemplateSelectNode(key, slot.Label, slot.NodeType, slot.EntityId));
+        await Effects.SelectNodeAsync(
+            Store,
+            new TemplateSelectNode(key, slot.Label, slot.NodeType, slot.EntityId));
         Rebuild();
     }
 
     private void DispatchEditor(string field, string value)
     {
         Store.Dispatch(new TemplateEditorChanged(field, value));
+    }
+
+    private async Task RenderAsync()
+    {
+        if (Store.State.CurrentVersion is null) return;
+        await Effects.RenderAsync(Store);
+        Rebuild();
     }
 
     private async Task ValidateAsync()
@@ -233,8 +296,13 @@
         Rebuild();
     }
 
-    private async Task DeleteAsync()
+    private void BeginDelete() => _confirmDelete = true;
+
+    private void CancelDelete() => _confirmDelete = false;
+
+    private async Task ConfirmDeleteAsync()
     {
+        _confirmDelete = false;
         if (Store.State.SelectedNodeKey is not { } key) return;
         if (Guid.TryParse(key[(key.IndexOf(':')+1)..], out var id)) await Effects.DeleteAsync(Store, id);
         Rebuild();

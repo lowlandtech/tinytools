@@ -1,6 +1,17 @@
 @using LowlandTech.TinyTools.Frontend.Features.Templates
 
-<Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="new[] { typeof(LowlandTech.TinyTools.Frontend.Features.Templates.TemplatesPage).Assembly }">
+@*
+    The routed page must render interactively, otherwise every page is static SSR and no @onclick
+    handler ever fires: the buttons render, look correct, and do nothing. That is exactly how the
+    app behaved - create, delete, validate and render were unreachable from the UI.
+
+    The render mode goes on the page component inside <Found>, not on <RouteView>. Putting it on
+    RouteView makes Blazor try to serialize RouteData's PageType into the component boundary, which
+    fails at render with "Serialization and deserialization of 'System.Type' instances is not
+    supported. Path: $.ParameterValues.PageType."
+*@
+<Router AppAssembly="typeof(Program).Assembly"
+        AdditionalAssemblies="new[] { typeof(LowlandTech.TinyTools.Frontend.Features.Templates.TemplatesPage).Assembly }">
     <Found Context="routeData">
         <RouteView RouteData="routeData" DefaultLayout="typeof(Layout)" />
         <FocusOnNavigate RouteData="routeData" Selector="h1" />

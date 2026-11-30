@@ -60,6 +60,24 @@ public sealed class HttpTemplateLibrary(HttpClient client) : ITemplateLibrary
         return await response.Content.ReadFromJsonAsync<TemplateValidation>(ct);
     }
 
+    /// <summary>
+    /// Renders a template body against its data and returns the produced text.
+    ///
+    /// The engine runs on the server, so the UI never parses a template itself: a refusal is the
+    /// engine's own message, surfaced as an exception the caller can show.
+    /// </summary>
+    public async Task<string> RenderAsync(string template, string json, CancellationToken ct = default)
+    {
+        var response = await client.PostAsJsonAsync($"{RoutePrefix}/render", new { template, json }, ct);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await ReadErrorAsync(response, ct));
+
+        var body = await response.Content.ReadFromJsonAsync<RenderBody>(ct);
+        return body?.Output ?? string.Empty;
+    }
+
+    private sealed record RenderBody(string? Output);
+
     private static async Task<string> ReadErrorAsync(HttpResponseMessage response, CancellationToken ct)
     {
         try

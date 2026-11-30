@@ -23,6 +23,9 @@ public record TemplatePinNodeSelected(string NodeKey, string Label, string NodeT
 // ── Create Context ──
 public record TemplateSetCreateContext(string? GroupKey, string? ContextType, Guid? ParentId);
 
+/// <summary>Opens or closes the create form as an explicit transition the renderer observes.</summary>
+public record TemplateSetCreating(bool IsCreating);
+
 // ── Tabs ──
 public record TemplateCloseTab(string TabKey);
 public record TemplateActivateTab(string TabKey);
@@ -52,6 +55,10 @@ public record TemplateSaveCompleted;
 public record TemplateDeleteCompleted(string TabKey);
 public record TemplateItemCreated(List<Template> Items, Dictionary<Guid, TemplateVersion?> VersionCache, string NodeKey, string Label, string NodeType, Guid EntityId);
 public record TemplateQuietRefresh(List<Template> Items, Dictionary<Guid, TemplateVersion?> VersionCache);
+
+// ── Rendering ──
+public record TemplateRenderStarted;
+public record TemplateRenderCompleted(string? Output, string? Error);
 
 // ── Validation ──
 public record TemplateValidateStarted;

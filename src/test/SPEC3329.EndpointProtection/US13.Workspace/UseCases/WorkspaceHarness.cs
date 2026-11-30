@@ -112,6 +112,8 @@ public sealed class WorkspaceHarness : IDisposable
         public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default) =>
             Task.FromResult(items.RemoveAll(t => t.Id == id) > 0);
 
+        public Task<string> RenderAsync(string template, string json, CancellationToken ct = default) =>
+            Task.FromResult(template);
         public Task<TemplateValidation> ValidateVersionAsync(Guid versionId, CancellationToken ct = default)
         {
             ValidateCalls++;

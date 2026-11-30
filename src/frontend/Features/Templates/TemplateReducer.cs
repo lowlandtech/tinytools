@@ -25,6 +25,7 @@ public static class TemplateReducer
             ExpandedNodes = AddExpanded(state.ExpandedNodes, a.NodeKey),
         },
 
+        TemplateSetCreating a => state with { IsCreatingTemplate = a.IsCreating },
         TemplateSetCreateContext a => state with
         {
             CreateContextType = state.CreateContextGroupKey == a.GroupKey ? null : a.ContextType,
@@ -165,6 +166,19 @@ public static class TemplateReducer
         },
 
         // ── Validation ──
+        TemplateRenderStarted => state with
+        {
+            IsRendering = true,
+            RenderError = null,
+            RenderedOutput = null,
+        },
+
+        TemplateRenderCompleted a => state with
+        {
+            IsRendering = false,
+            RenderedOutput = a.Output,
+            RenderError = a.Error,
+        },
         TemplateValidateStarted => state with
         {
             IsValidating = true,

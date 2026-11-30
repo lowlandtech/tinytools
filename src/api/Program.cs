@@ -82,3 +82,8 @@ await app.RunAsync();
 public partial class Program
 {
 }
+/// <summary>
+/// A marker for the test host: <c>WebApplicationFactory&lt;T&gt;</c> binds to a type in the entry
+/// assembly, and a top-level <c>Program</c> is internal.
+/// </summary>
+public sealed class TinyToolsApiMarker;

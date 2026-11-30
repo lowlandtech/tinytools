@@ -50,6 +50,13 @@ public sealed class TemplateService(TinyToolsDbContext database, ITemplateExecut
         return true;
     }
 
+    /// <summary>
+    /// Renders arbitrary content against its data. The endpoint already calls the executor
+    /// directly; this method exists so the library contract is complete and a client can render
+    /// without a second code path.
+    /// </summary>
+    public Task<string> RenderAsync(string template, string json, CancellationToken ct = default) =>
+        Task.FromResult(executor.Render(template, json));
     public async Task<TemplateValidation?> ValidateVersionAsync(Guid versionId, CancellationToken ct = default)
     {
         var version = await database.TemplateVersions.FindAsync([versionId], ct);

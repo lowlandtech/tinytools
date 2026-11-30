@@ -1,6 +1,16 @@
 @using LowlandTech.TinyTools.App.Components
 @using LowlandTech.TinyTools.Frontend.Features.Templates
 
+@*
+    The render mode belongs here, on the routed tree, matching the pattern the shared shell uses:
+    Routes and HeadOutlet both take it, and a page may opt out through
+    ExcludeFromInteractiveRoutingAttribute so a deliberately static page stays static.
+
+    Setting it on a page instead does not work for this host. The page's @rendermode marks the page
+    as an interactive root, but the buttons still rendered with no event attribute at all - the click
+    never left the browser - because the router above it was not interactive. Putting the mode here
+    makes the whole routed tree interactive, which is what "the buttons work" actually requires.
+*@
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,9 +20,23 @@
     <base href="/" />
     <link rel="stylesheet" href="_content/LowlandTech.Components/css/components.css" />
     <link rel="stylesheet" href="app.css" />
+    <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 <body>
-    <Routes />
+    <Routes @rendermode="PageRenderMode" />
     <script src="_framework/blazor.web.js"></script>
 </body>
 </html>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    /// <summary>
+    /// Interactive by default; a page marked with
+    /// <see cref="ExcludeFromInteractiveRoutingAttribute"/> renders statically instead.
+    /// </summary>
+    private IComponentRenderMode? PageRenderMode =>
+        HttpContext?.GetEndpoint()?.Metadata.GetMetadata<ExcludeFromInteractiveRoutingAttribute>() is not null
+            ? null
+            : InteractiveServer;
+}

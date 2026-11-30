@@ -20,6 +20,18 @@ public record TemplateState
 
     // Create context
     public string? CreateContextType { get; init; }
+
+    /// <summary>
+    /// Whether the create form is open.
+    ///
+    /// This is an explicit flag rather than something a page infers from <see cref="CreateContextType"/>.
+    /// The page binds the form's visibility to this property and the markup sets it, so opening the
+    /// form is a state transition the renderer observes: the moment it is set, a render cycle makes
+    /// the form available to the downstream interactivity that fills it in. Inferring the same
+    /// condition from a context value left the form's availability dependent on how that value was
+    /// computed, which is what made it invisible to the browser after the click.
+    /// </summary>
+    public bool IsCreatingTemplate { get; init; }
     public Guid? CreateContextParentId { get; init; }
     public string? CreateContextGroupKey { get; init; }
 
@@ -79,6 +91,11 @@ public record TemplateState
                 span[value.content.Length + 1 + value.json.Length] = '\u001f';
                 value.text.AsSpan().CopyTo(span[(value.content.Length + value.json.Length + 2)..]);
             });
+
+    // Rendering
+    public string? RenderedOutput { get; init; }
+    public bool IsRendering { get; init; }
+    public string? RenderError { get; init; }
 
     // Dirty tracking
     public bool IsDirty { get; init; }

@@ -86,6 +86,64 @@ public sealed class TemplateEffects(ITemplateLibrary library)
         }
     }
 
+    /// <summary>
+    /// Creates a template with one empty version and reloads.
+    ///
+    /// The server is the authority: the page reloads after the call, so what the grid shows is
+    /// what the library now holds rather than what the page hoped it created. A template with no
+    /// version would be unopenable in the workspace, so the first version is created here.
+    /// </summary>
+    public async Task CreateTemplateAsync(ITemplateStore store, string name, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var template = new Template
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            IsActive = true,
+        };
+
+        template.Versions.Add(new TemplateVersion
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = template.Id,
+            Name = "v1",
+            Content = string.Empty,
+            Json = "{}",
+            Text = string.Empty,
+            IsActive = true,
+        });
+
+        await library.CreateAsync(template, ct);
+        store.Dispatch(new TemplateSetCreating(false));
+        await LoadAsync(store, ct);
+    }
+
+    /// <summary>
+    /// Renders the editor's content against its data and reports the engine's answer.
+    ///
+    /// The engine runs on the server, so this never parses the template locally: a refusal arrives
+    /// as the engine's own message and is surfaced rather than swallowed.
+    /// </summary>
+    public async Task RenderAsync(ITemplateStore store, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+
+        store.Dispatch(new TemplateRenderStarted());
+
+        try
+        {
+            var output = await library.RenderAsync(store.State.VersionContent, store.State.VersionJson, ct);
+            store.Dispatch(new TemplateRenderCompleted(output, null));
+        }
+        catch (InvalidOperationException exception)
+        {
+            store.Dispatch(new TemplateRenderCompleted(null, exception.Message));
+        }
+    }
+
     /// <summary>Deletes a template and reloads the library so the list cannot go stale.</summary>
     public async Task DeleteAsync(ITemplateStore store, Guid templateId, CancellationToken ct = default)
     {
