@@ -30,13 +30,14 @@
                         <div class="wi-cmd-field">
                             <button class="wi-cmd-caret" data-slot="scope"
                                     @onclick="() => Store.Dispatch(new WorkspaceCommandMenuToggled(!Store.State.IsCommandMenuOpen))">
-                                @Store.State.SearchScope
+                                @Store.State.ActiveCommand
                             </button>
                             <input class="wi-input wi-cmd-input"
                                    data-slot="search"
                                    placeholder="Search id, title or label"
                                    value="@Store.State.Search"
-                                   @oninput="OnSearch" />
+                                   @oninput="OnSearch"
+                                   @onkeydown="OnSearchKeyDown" />
                         </div>
 
                         @if (Store.State.IsCommandMenuOpen)
@@ -237,6 +238,20 @@
 
     private void OnSearch(ChangeEventArgs args) =>
         Store.Dispatch(new WorkspaceSearchChanged(args.Value?.ToString() ?? string.Empty));
+
+    private async Task OnSearchKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
+    {
+        if (args.Key != "Enter" || !Store.State.HasSearchWithoutResults) return;
+
+        try
+        {
+            await Effects.CreateAsync(Store, Store.State.Search.Trim(), string.Empty, "{}", string.Empty);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            Store.Dispatch(new WorkspaceFailed(exception.Message));
+        }
+    }
 
     private static string ShortId(Guid id) => id.ToString("N")[..4].ToUpperInvariant();
 
