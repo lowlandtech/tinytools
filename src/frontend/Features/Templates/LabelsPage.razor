@@ -29,9 +29,11 @@
         </div>
 
         <div class="wi-cmd" style="max-width:none">
-            <div class="wi-cmd-field">
+            <div class="wi-cmd-field" @onfocusout="OnCommandFocusOut">
                 <button class="wi-cmd-caret" data-slot="scope"
-                        @onclick="() => _menuOpen = !_menuOpen">@(_menuOpen ? "Search" : "Search")</button>
+                        aria-expanded="@(_menuOpen ? "true" : "false")"
+                        @onclick="() => _menuOpen = !_menuOpen"
+                        @onkeydown="OnCommandKeyDown">Search</button>
                 <input class="wi-input wi-cmd-input" data-slot="label-search" placeholder="Search labels"
                        value="@_search" @oninput="e => _search = e.Value?.ToString() ?? string.Empty" />
             </div>
@@ -207,6 +209,25 @@
     private bool Matches(TemplateLabelGroup group) =>
         string.IsNullOrWhiteSpace(_search)
         || group.Name.Contains(_search, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Escape closes the command menu, as the reference does with a document keydown listener.
+    ///
+    /// The handler sits on the trigger because that is the element the browser focuses when it is clicked, so
+    /// the key reaches it. Attaching it to the menu did nothing: focus stayed on the trigger.
+    /// </summary>
+    private void OnCommandKeyDown(KeyboardEventArgs args)
+    {
+        if (string.Equals(args.Key, "Escape", StringComparison.OrdinalIgnoreCase)) _menuOpen = false;
+    }
+
+    /// <summary>
+    /// Closes the menu when focus leaves the command bar, which is what an outside press does.
+    ///
+    /// The reference filters a document pointerdown for the same effect. Choosing a row keeps focus inside the
+    /// menu, so a choice still completes.
+    /// </summary>
+    private void OnCommandFocusOut(FocusEventArgs args) => _menuOpen = false;
 
     private void ToggleCollapsed(Guid groupId)
     {

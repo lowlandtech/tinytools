@@ -181,7 +181,11 @@
 .wi-tab{appearance:none;padding:8px 10px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
 .wi-tab[aria-selected="true"]{border-bottom-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
 .wi-version-editor .wi-textarea{min-height:180px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
-.wi-version-actions{display:flex;gap:8px}
+.wi-version-pager{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 0;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:12px;color:var(--dsw-alias-label-secondary)}
+.wi-version-default{display:inline-flex;align-items:center;gap:6px;margin-right:auto;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.wi-version-default input{accent-color:var(--dsw-alias-brand-primary)}
+.wi-version-default-badge{flex:none;border:.5px solid var(--dsw-alias-brand-primary);border-radius:999px;padding:2px 6px;color:var(--dsw-alias-brand-primary);font-size:10px}
+.wi-version-actions{display:flex;align-items:center;gap:8px}
 .wi-version-valid{font-size:12px;color:var(--dsw-alias-brand-primary)}
 .wi-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .wi-error{font-size:12px;color:var(--dsw-alias-state-error-primary);margin:0}
@@ -219,3 +223,12 @@
 .wi-splitter{touch-action:none;user-select:none}
 .wi-splitter:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .wi-splitter.is-dragging{background:var(--dsw-alias-brand-primary);opacity:.55}
+
+/* Dismissal. The reference closes its menus from document listeners: a keydown on Escape and a
+   pointerdown outside the control. Blazor has no document listener here, so the outside press becomes a
+   transparent backdrop under the menu and the key is handled by the focused container. Both are
+   invisible; they exist only so a menu can always be closed. */
+.wi-picker-backdrop,.wi-cmd-backdrop{position:fixed;inset:0;z-index:30;background:transparent;border:0;padding:0}
+/* The menus must sit above their backdrop to stay clickable. */
+.wi-picker-menu{z-index:40}
+.wi-cmd-menu{z-index:40}

@@ -5,20 +5,28 @@
 @*
     The label picker, ported from the DSH workitems manager.
 
-    The reference implements this once and uses it in more than one place, so it is a component here rather
-    than markup copied into each screen. Its shape is the reference's exactly:
-      trigger (label + caret) → menu → search input → option rows (name, meta, tag, check)
+    The reference closes this menu two ways, and both are reproduced here because either alone leaves a menu
+    that traps focus: a keydown listener closes it on Escape, and a pointerdown listener closes it when the
+    press lands outside the control. In Blazor the same behaviour needs no document listener - a backdrop
+    handles the outside press, and a focused container handles the key.
 
     Nothing about the selectable rows is decided here: the caller supplies them, so the same control serves
     choosing a label for a template and filtering the catalogue.
 *@
-<div class="wi-picker" data-slot="@DataSlot">
+@if (_open)
+{
+    @* The outside press. A full-screen backdrop below the menu is what the reference's pointerdown
+       listener does, expressed in the renderer rather than in a document handler. *@
+    <div class="wi-picker-backdrop" data-slot="@(DataSlot)-backdrop" @onclick="Close"></div>
+}
+
+<div class="wi-picker" data-slot="@DataSlot" tabindex="-1" @ref="_root" @onkeydown="OnKeyDown">
     <button type="button"
             class="wi-btn wi-picker-trigger"
             data-slot="@(DataSlot)-trigger"
             aria-haspopup="listbox"
             aria-expanded="@(_open ? "true" : "false")"
-            @onclick="Toggle">
+            @onclick="ToggleAsync">
         <span class="wi-picker-label" data-slot="@(DataSlot)-label">@TriggerLabel</span>
         <span class="wi-picker-caret" aria-hidden="true">▾</span>
     </button>
@@ -98,6 +106,7 @@
     private bool _open;
     private string _needle = string.Empty;
     private int _highlight;
+    private ElementReference _root;
 
     /// <summary>The caller's rows filtered by the search field, which is the reference's behaviour.</summary>
     private IReadOnlyList<TItem> Visible => string.IsNullOrWhiteSpace(_needle)
@@ -107,12 +116,33 @@
     private string TriggerLabel =>
         Items.FirstOrDefault(IsSelected) is { } chosen ? NameOf(chosen) : Placeholder;
 
-    private void Toggle()
+    private async Task ToggleAsync()
     {
         _open = !_open;
         // The reference clears the needle on open, so the menu always starts showing everything.
         _needle = string.Empty;
         _highlight = 0;
+
+        if (_open)
+        {
+            // Focus the container so the keydown handler receives Escape. Without focus the browser keeps
+            // it on the trigger and the key never reaches this component.
+            await _root.FocusAsync();
+        }
+    }
+
+    private void Close()
+    {
+        _open = false;
+        _needle = string.Empty;
+    }
+
+    /// <summary>Escape closes the menu, matching the reference's keydown listener.</summary>
+    private async Task OnKeyDown(KeyboardEventArgs args)
+    {
+        if (!string.Equals(args.Key, "Escape", StringComparison.OrdinalIgnoreCase)) return;
+        Close();
+        await _root.FocusAsync();
     }
 
     private void OnNeedle(ChangeEventArgs args)
@@ -123,7 +153,7 @@
 
     private async Task ChooseAsync(TItem item)
     {
-        _open = false;
+        Close();
         await OnChosen.InvokeAsync(item);
     }
 }
