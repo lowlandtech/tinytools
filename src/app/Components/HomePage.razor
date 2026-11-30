@@ -1,0 +1,39 @@
+@page "/"
+@using LowlandTech.Components
+@using LowlandTech.TinyTools.Frontend.Features.Templates
+@using Microsoft.AspNetCore.Components.Web
+
+@*
+    The app's home page. Until this page existed the host answered "/" with a bare 404: every page
+    came from the frontend package at its own route, so the application had no entry point of its
+    own. A host whose root is a 404 looks broken even when every inner page works, which is exactly
+    how it was reported.
+
+    It stays deliberately thin - a welcome and the routes that exist - because inventing a richer
+    landing page is a product decision, not a hosting one.
+*@
+<PageTitle>Tinytools</PageTitle>
+
+<div class="mx-auto flex max-w-3xl flex-col gap-6 py-10">
+    <header class="flex flex-col gap-2">
+        <h1 class="text-xl font-semibold text-foreground" data-slot="home-heading">Tinytools</h1>
+        <p class="text-sm text-muted-foreground" data-slot="home-intro">
+            Template authoring for code, documents and configuration. Edit a template as text and data,
+            validate it against its own test data, then version it.
+        </p>
+    </header>
+
+    <section class="grid gap-4" aria-label="Where to go">
+        <a class="rounded-lg border border-border bg-card p-4 hover:bg-accent"
+           href="templates" data-slot="home-templates-link">
+            <h2 class="text-sm font-semibold text-foreground">Templates</h2>
+            <p class="text-sm text-muted-foreground">Browse, create, validate and version templates.</p>
+        </a>
+
+        <a class="rounded-lg border border-border bg-card p-4 hover:bg-accent"
+           href="templates/workspace" data-slot="home-workspace-link">
+            <h2 class="text-sm font-semibold text-foreground">Workspace</h2>
+            <p class="text-sm text-muted-foreground">Edit a version's content, data and text, and validate before saving.</p>
+        </a>
+    </section>
+</div>

@@ -12,7 +12,7 @@ namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US14.HomeJourn
 /// Playwright's own auto-waiting. There is no <c>WaitForTimeout</c>, no <c>Task.Delay</c> and no
 /// <c>Thread.Sleep</c>: the gate either passes or reports the failure.
 ///
-/// What "home page" means today: the app root answers 404 and every page comes from the frontend
+/// The app's own root is the home page (it answered 404 until the host gained one), and every other page comes from the frontend
 /// package at <c>/templates</c>, so the journey enters at the route that exists. A landing page at
 /// <c>/</c> is product scope, recorded in the source workitem rather than invented here.
 /// </summary>
@@ -51,11 +51,11 @@ public sealed class SC01_OpensTheAppHome : IClassFixture<HomeJourneyUseCase>
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
         var page = await browser.NewPageAsync();
-        await page.GotoAsync($"{useCase.AppAddress}/templates");
+        await page.GotoAsync($"{useCase.AppAddress}/");
 
         // Playwright's auto-waiting retries until the heading exists or the deadline elapses. That
         // is an assertion with a timeout, not a sleep.
-        await page.GetByRole(AriaRole.Heading, new() { Name = "Templates" }).WaitForAsync(new() { Timeout = 3000 });
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Tinytools" }).WaitForAsync(new() { Timeout = 3000 });
         return await page.Locator("body").AriaSnapshotAsync();
     }
 
