@@ -81,7 +81,9 @@
             </div>
 
             @* ── paged list ──────────────────────────────────────────────── *@
-            <div class="wi-body" data-slot="list">
+            @* Focusable so the arrow keys reach it: a keyboard user reading this list has focus here, and the
+               handler below is what turns the keys into movement. *@
+            <div class="wi-body" data-slot="list" tabindex="0" @ref="_listElement" @onkeydown="OnListKeyDown">
                 @if (Store.State.Error is not null)
                 {
                     <p class="wi-error" role="alert" data-slot="error">@Store.State.Error</p>
@@ -337,6 +339,9 @@
     private IReadOnlyList<TemplateLabelGroup> _labelGroups = [];
 
     private string _newName = string.Empty;
+
+    /// <summary>The list element, so focus can stay on it while the arrow keys move the selection.</summary>
+    private ElementReference _listElement;
     private string _newContent = string.Empty;
     private string _newJson = "{}";
     private string _newText = string.Empty;
@@ -410,6 +415,90 @@
                 .GroupBy(label => label.Group!.Id)
                 .Select(group => group.First().Group!),
         ];
+    }
+
+    /// <summary>
+    /// Up and down move through the cards; left and right turn the page.
+    ///
+    /// The keys are bound to the list rather than the document so that typing in the search field, the create box
+    /// or the drawer is not hijacked by navigation.
+    /// </summary>
+    private async Task OnListKeyDown(KeyboardEventArgs args)
+    {
+        switch (args.Key)
+        {
+            case "ArrowDown":
+                await MoveSelectionAsync(1);
+                break;
+
+            case "ArrowUp":
+                await MoveSelectionAsync(-1);
+                break;
+
+            case "ArrowLeft":
+                await TurnPageAsync(-1);
+                break;
+
+            case "ArrowRight":
+                await TurnPageAsync(1);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Moves the selection by one position within the page.
+    ///
+    /// At the end of a page the move crosses to the adjacent page, because a keyboard user pressing Down on the
+    /// last row means "next", not "nothing happened".
+    /// </summary>
+    private async Task MoveSelectionAsync(int delta)
+    {
+        var page = Store.State.Page;
+
+        if (page.Count == 0) return;
+
+        var current = page.ToList().FindIndex(template => template.Id == Store.State.SelectedTemplateId);
+        var next = current + delta;
+
+        if (next < 0)
+        {
+            if (Store.State.CurrentPage == 0) return;
+
+            await TurnPageAsync(-1);
+
+            // Land on the last row of the page just shown.
+            if (Store.State.Page.Count > 0)
+                await SelectTemplateAsync(Store.State.Page[^1].Id);
+
+            return;
+        }
+
+        if (next >= page.Count)
+        {
+            if (Store.State.CurrentPage >= Store.State.PageCount - 1) return;
+
+            await TurnPageAsync(1);
+
+            if (Store.State.Page.Count > 0)
+                await SelectTemplateAsync(Store.State.Page[0].Id);
+
+            return;
+        }
+
+        // With nothing selected, Down starts at the first row and Up at the last.
+        if (current < 0) next = delta > 0 ? 0 : page.Count - 1;
+
+        await SelectTemplateAsync(Store.State.Page[next].Id);
+    }
+
+    private async Task TurnPageAsync(int delta)
+    {
+        var target = Store.State.CurrentPage + delta;
+
+        if (target < 0 || target > Store.State.PageCount - 1) return;
+
+        Store.Dispatch(new WorkspacePageChanged(target));
+        await Task.CompletedTask;
     }
 
     private void OnStoreChanged() => InvokeAsync(StateHasChanged);
