@@ -1,4 +1,3 @@
-using Xunit.v3;
 
 namespace LowlandTech.TinyTools.Tests.Infrastructure;
 

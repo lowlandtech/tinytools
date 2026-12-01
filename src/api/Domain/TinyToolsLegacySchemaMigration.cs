@@ -1,5 +1,3 @@
-using System.Data.Common;
-using Microsoft.EntityFrameworkCore;
 
 namespace LowlandTech.TinyTools.Api.Domain;
 

@@ -1,4 +1,3 @@
-using LowlandTech.TinyTools.LanguageServer;
 
 // stdio is the whole transport: the editor spawns this process and speaks LSP over its pipes.
 using var input = Console.OpenStandardInput();

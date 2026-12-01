@@ -1,13 +1,6 @@
 #if NET10_0_OR_GREATER
 extern alias app;
 
-using System.Net;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US14.HomeJourney.Hosting;
 

@@ -1,5 +1,3 @@
-using LowlandTech.TinyTools.Frontend.Features.Templates;
-using LowlandTech.TinyTools.Frontend.Services.Http;
 
 namespace LowlandTech.TinyTools.Frontend.Features.Templates;
 

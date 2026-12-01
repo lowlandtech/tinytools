@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 
 namespace LowlandTech.TinyTools.Frontend.Features.Templates.Workspace;
 

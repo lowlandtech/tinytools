@@ -1,4 +1,3 @@
-using ExecutionContext = LowlandTech.TinyTools.ExecutionContext;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3303.Infrastructure.US02.VariableResolution;
 

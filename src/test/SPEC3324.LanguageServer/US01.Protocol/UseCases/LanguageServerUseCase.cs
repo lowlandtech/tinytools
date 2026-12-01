@@ -1,6 +1,3 @@
-using System.Text;
-using System.Text.Json.Nodes;
-using LowlandTech.TinyTools.LanguageServer;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3324.LanguageServer.US01.Protocol.UseCases;
 

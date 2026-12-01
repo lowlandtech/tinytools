@@ -1,6 +1,4 @@
 #if NET10_0_OR_GREATER
-using System.Net;
-using Microsoft.EntityFrameworkCore;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3316.Templates.US01.TemplateApi;
 

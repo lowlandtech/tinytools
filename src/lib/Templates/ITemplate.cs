@@ -1,4 +1,3 @@
-using System.Text.Json;
 
 namespace LowlandTech.TinyTools;
 
@@ -183,4 +182,3 @@ public record TemplateValidationResult
     private static string EscapeString(string s) =>
         s.Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
 }
-

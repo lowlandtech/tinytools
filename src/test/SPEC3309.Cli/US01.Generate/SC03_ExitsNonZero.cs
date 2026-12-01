@@ -1,4 +1,3 @@
-using System.Diagnostics;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3309.Cli.US01.Generate;
 

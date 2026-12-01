@@ -1,10 +1,3 @@
-using System.Collections.Immutable;
-using System.Text;
-using LowlandTech.TinyTools.Generators;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Text;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3306.Generator.US02.BuildTime;
 

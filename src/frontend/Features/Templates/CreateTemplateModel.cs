@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 
 namespace LowlandTech.TinyTools.Frontend.Features.Templates;
 

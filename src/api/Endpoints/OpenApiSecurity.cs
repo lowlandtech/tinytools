@@ -1,6 +1,3 @@
-using LowlandTech.TinyTools.Api.Authorization;
-using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi;
 
 namespace LowlandTech.TinyTools.Api.Endpoints;
 

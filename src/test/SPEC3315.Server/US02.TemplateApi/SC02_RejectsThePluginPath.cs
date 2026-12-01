@@ -1,5 +1,4 @@
 #if NET10_0_OR_GREATER
-using System.Net;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3315.Server.US02.TemplateApi;
 

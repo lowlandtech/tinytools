@@ -1,7 +1,3 @@
-using LowlandTech.TinyTools.App.Components;
-using LowlandTech.TinyTools.Core.Abstractions;
-using LowlandTech.TinyTools.Frontend.Features.Templates;
-using LowlandTech.TinyTools.Frontend.Services.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 

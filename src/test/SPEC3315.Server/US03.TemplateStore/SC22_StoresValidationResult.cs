@@ -1,6 +1,4 @@
 #if NET10_0_OR_GREATER
-using LowlandTech.TinyTools.Core.Abstractions;
-using LowlandTech.TinyTools.Frontend.Features.Templates;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3315.Server.US03.TemplateStore;
 

@@ -1,4 +1,3 @@
-using LowlandTech.TinyTools.Packs;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3301.Packs.US02.Registry;
 

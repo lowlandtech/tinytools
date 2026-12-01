@@ -1,10 +1,4 @@
 #if NET10_0_OR_GREATER
-using System.Diagnostics;
-using System.Net;
-using System.Net.Http.Json;
-using LowlandTech.TinyTools.Api.Authorization;
-using LowlandTech.TinyTools.Tests.SPEC3315.Server.US02.TemplateApi;
-using Microsoft.Extensions.DependencyInjection;
 namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US01.EndpointProtection;
 [Trait(Spec.SPEC, "3329")]
 [Trait(Spec.SC, "10")]
