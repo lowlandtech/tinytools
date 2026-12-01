@@ -49,11 +49,15 @@ public sealed class PickerUseCase : IAsyncLifetime
         });
         template.Labels.Add(new TemplateLabel
         {
-            Id = Guid.NewGuid(), Title = "Low", Value = 1, GroupId = exclusiveGroup.Id, Group = exclusiveGroup,
-        });
-        template.Labels.Add(new TemplateLabel
-        {
             Id = Guid.NewGuid(), Title = "Feature", Value = 1, GroupId = sharedGroup.Id, Group = sharedGroup,
+        });
+
+        // Low is in the catalogue but not applied here: the journey chooses it to prove that an exclusive
+        // choice replaces what is applied. Seeding it applied would make the same click a removal.
+        var catalogue = new Template { Id = Guid.NewGuid(), Name = "Catalogue", IsActive = true };
+        catalogue.Labels.Add(new TemplateLabel
+        {
+            Id = Guid.NewGuid(), Title = "Low", Value = 1, GroupId = exclusiveGroup.Id, Group = exclusiveGroup,
         });
 
         using (var client = box.ApiClient())
@@ -95,6 +99,35 @@ public sealed class PickerUseCase : IAsyncLifetime
 
             using var response = await client.PostAsJsonAsync("/api/templates", body);
             Results["Seeded"] = response.IsSuccessStatusCode;
+
+            // The catalogue template carries the label the journey will choose.
+            using var catalogueBody = await client.PostAsJsonAsync("/api/templates", new
+            {
+                id = catalogue.Id,
+                name = catalogue.Name,
+                isActive = true,
+                versions = Array.Empty<object>(),
+                labels = catalogue.Labels.Select(label => new
+                {
+                    id = label.Id,
+                    title = label.Title,
+                    color = label.Color,
+                    value = label.Value,
+                    groupId = label.GroupId,
+                    isDefault = label.IsDefault,
+                    group = label.Group is null ? null : new
+                    {
+                        id = label.Group.Id,
+                        name = label.Group.Name,
+                        type = label.Group.Type,
+                        exclusive = label.Group.Exclusive,
+                        formula = label.Group.Formula,
+                    },
+                }),
+            });
+            Results["CatalogueSeeded"] = catalogueBody.IsSuccessStatusCode;
+            var all = await client.GetFromJsonAsync<List<Template>>("/api/templates");
+            Results["ApiTitles"] = string.Join(",", all!.SelectMany(t => t.Labels).Select(l => l.Title));
             Results["SeedBody"] = await response.Content.ReadAsStringAsync();
         }
 
@@ -150,9 +183,17 @@ public sealed class PickerUseCase : IAsyncLifetime
         Results["MenuOpens"] = true;
 
         Results["RowsBeforeSearch"] = await page.Locator("[data-slot='label-picker-row']").CountAsync();
+        Results["RowTitles"] = string.Join(",", await page.Locator("[data-slot='label-picker-row']").AllInnerTextsAsync());
 
-        await page.Locator("[data-slot='label-picker-search']").FillAsync("Fea");
+        await page.Locator("[data-slot='label-picker-search']").ClickAsync();
+        await page.Locator("[data-slot='label-picker-search']").PressSequentiallyAsync("Fea");
+
+        // Record what the field actually holds, and whether the menu survived the fill.
+        Results["SearchValue"] = await page.Locator("[data-slot='label-picker-search']").InputValueAsync();
+        Results["MenuAfterFill"] = await page.Locator("[data-slot='label-picker-menu']").CountAsync();
         Results["RowsAfterSearch"] = await page.Locator("[data-slot='label-picker-row']").CountAsync();
+        var html = await page.Locator("[data-slot='label-picker-menu']").EvaluateAsync<string>("e => e.innerHTML");
+        Results["PickerHtml"] = html.Replace("\n", " ").Substring(0, Math.Min(600, html.Length));
 
         // Choosing Low from the exclusive group must replace High, not add to it.
         await page.Locator("[data-slot='label-picker-search']").FillAsync("");

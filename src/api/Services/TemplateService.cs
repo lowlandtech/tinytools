@@ -30,18 +30,28 @@ public sealed class TemplateService(TinyToolsDbContext database, ITemplateExecut
 
     public async Task<Template> CreateAsync(Template template, CancellationToken ct = default)
     {
-        // Two labels may share one group. Adding the template cascades its labels, and each label
-        // carries the same group instance, so EF would try to insert that group once per label and
-        // fail on the second with a primary-key violation. Marking the shared groups unchanged makes
-        // the graph say what the request meant: these groups already exist.
-        var sharedGroups = template.Labels
-            .Where(label => label.Group is not null)
-            .Select(label => label.Group!)
-            .GroupBy(group => group.Id)
-            .Select(group => group.First())
-            .ToList();
+        // Two labels may share one group, and each arrives as its own deserialized instance. EF tracks new
+        // entities by reference, not by key, so those two instances become two INSERTs and the second fails
+        // on the primary key. Collapsing them to one instance first makes the graph say what the request
+        // meant: a single group, referenced by every label that belongs to it.
+        var groupsById = new Dictionary<Guid, TemplateLabelGroup>();
 
-        foreach (var group in sharedGroups)
+        foreach (var label in template.Labels)
+        {
+            if (label.Group is not { } group) continue;
+
+            if (groupsById.TryGetValue(group.Id, out var existing))
+            {
+                // Point this label at the instance already seen, and drop the duplicate.
+                label.Group = existing;
+                continue;
+            }
+
+            groupsById[group.Id] = group;
+        }
+
+        // A group that already exists is an existing row, not a new one.
+        foreach (var group in groupsById.Values)
         {
             var known = database.TemplateLabelGroups.Local.Any(local => local.Id == group.Id)
                 || database.TemplateLabelGroups.Any(row => row.Id == group.Id);

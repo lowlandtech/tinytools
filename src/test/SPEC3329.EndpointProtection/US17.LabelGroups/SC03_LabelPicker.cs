@@ -23,16 +23,8 @@ public sealed class SC03_LabelPicker : IClassFixture<PickerUseCase>
     private void When() => useCase.Results["When"] = true;
 
     [Then("the seeded flag should be true")]
-    [Trait("UAC", "00"), Fact]
-    public void UAC00_SeedingWorked() => useCase.Results["SeedBody"]!.ToString().Should().Be("");
-
-    [Then("the body text should be empty")]
-    [Trait("UAC", "12"), Fact]
-    public void UAC12_TheBodyIsRecorded() => useCase.Results["BodyText"]?.ToString().Should().BeEmpty("shows what the page rendered");
-
-    [Then("the seed body should be empty")]
     [Trait("UAC", "10"), Fact]
-    public void UAC10_TheSeedSucceeded() => useCase.Results["SeedBody"]!.ToString().Should().BeEmpty();
+    public void UAC10_TheSeedSucceeded() => useCase.Results["Seeded"].Should().Be(true);
 
     [Then("the trigger present flag should be true")]
     [Trait("UAC", "01"), Fact]

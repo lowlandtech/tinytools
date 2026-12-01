@@ -260,7 +260,7 @@
 
                     @* The picker, the same control the labels screen uses. A label is chosen from the
                        catalogue rather than invented here, and the chip above only removes one. *@
-                    <LabelPicker TItem="TemplateLabel"
+                    <LabelPicker @key="selected.Id" TItem="TemplateLabel"
                                  Items="_catalogue"
                                  NameOf="@(label => label.Title)"
                                  MetaOf="@(label => (double?)label.Value)"

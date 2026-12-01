@@ -13,13 +13,6 @@
     Nothing about the selectable rows is decided here: the caller supplies them, so the same control serves
     choosing a label for a template and filtering the catalogue.
 *@
-@if (_open)
-{
-    @* The outside press. A full-screen backdrop below the menu is what the reference's pointerdown
-       listener does, expressed in the renderer rather than in a document handler. *@
-    <div class="wi-picker-backdrop" data-slot="@(DataSlot)-backdrop" @onclick="Close"></div>
-}
-
 <div class="wi-picker" data-slot="@DataSlot" tabindex="-1" @ref="_root" @onkeydown="OnKeyDown">
     <button type="button"
             class="wi-btn wi-picker-trigger"
@@ -38,8 +31,8 @@
                    data-slot="@(DataSlot)-search"
                    type="search"
                    placeholder="@SearchPlaceholder"
-                   value="@_needle"
-                   @oninput="OnNeedle" />
+                   @bind="_needle"
+                   @bind:event="oninput" />
 
             @if (Visible.Count == 0)
             {
@@ -143,12 +136,6 @@
         if (!string.Equals(args.Key, "Escape", StringComparison.OrdinalIgnoreCase)) return;
         Close();
         await _root.FocusAsync();
-    }
-
-    private void OnNeedle(ChangeEventArgs args)
-    {
-        _needle = args.Value?.ToString() ?? string.Empty;
-        _highlight = 0;
     }
 
     private async Task ChooseAsync(TItem item)
