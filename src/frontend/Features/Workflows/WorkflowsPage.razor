@@ -1,0 +1,131 @@
+@page "/workflows"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject WorkflowStore Store
+@inject WorkflowStore.Effects Effects
+
+@*
+    Workflows have their own address so a link, a bookmark or a shared URL can name them. The authoring surface is the
+    same one the Templates page hosts - the drawer and the step editor - reached from a list of workflows.
+*@
+<PageTitle>Workflows</PageTitle>
+
+<div class="wi-root" data-slot="workflows-page">
+    <div class="wi-toolbar-fixed">
+        <div class="wi-toolbar">
+            <span class="wi-pane-title">Workflows</span>
+            <span class="wi-weight" data-slot="workflow-count">@Store.State.Workflows.Count workflows</span>
+            <span style="flex:1"></span>
+            <input class="wi-input" data-slot="new-workflow-name" placeholder="New workflow name"
+                   style="max-width:220px" value="@_newName"
+                   @oninput="e => _newName = e.Value?.ToString() ?? string.Empty" />
+            <button class="wi-btn" data-variant="primary" data-slot="new-workflow"
+                    disabled="@(string.IsNullOrWhiteSpace(_newName))"
+                    @onclick="CreateWorkflowAsync">New workflow</button>
+        </div>
+    </div>
+
+    <div class="wi-root-row" style="flex:1;min-height:0">
+    <div class="wi-body" data-slot="workflow-list" style="flex:1 1 auto">
+        @if (Store.State.Error is { } error)
+        {
+            <p class="wi-error" role="alert" data-slot="error">@error</p>
+        }
+
+        @if (Store.State.Workflows.Count == 0)
+        {
+            <div class="wi-empty" data-slot="empty">
+                <p>No workflows yet. Name one above to start.</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var workflow in Store.State.Workflows)
+            {
+                <div class="wi-card" data-clickable="true"
+                     data-slot="workflow-card"
+                     data-workflow-id="@workflow.Id"
+                     data-selected="@(Store.State.SelectedId == workflow.Id ? "true" : "false")"
+                     @onclick="() => OpenAsync(workflow)">
+                    <div class="wi-card-top">
+                        <span class="wi-id">@ShortId(workflow.Id)</span>
+                        <span class="wi-chip">Workflow</span>
+                        <span style="flex:1"></span>
+                        <span class="wi-weight">@workflow.Versions.Count versions</span>
+                    </div>
+                    <div class="wi-card-title">@workflow.Name</div>
+                </div>
+            }
+        }
+    </div>
+
+    @if (Store.State.Selected is { } open)
+    {
+        @* The drawer lives here, beside the list: navigating to another page would hand the work to a different
+           store instance, and the selection would be lost. *@
+        <aside class="wi-drawer" data-slot="workflow-drawer">
+            <div class="wi-drawer-head">
+                <strong class="wi-editor-title" data-slot="workflow-current">@open.Name</strong>
+                <div class="wi-drawer-head-actions" data-slot="workflow-actions">
+                    <button type="button" class="wi-btn" data-variant="primary" data-slot="workflow-save"
+                            disabled="@(!Store.State.CanSave)"
+                            @onclick="() => SaveAsync()">Save</button>
+                    <button class="wi-btn" data-variant="ghost" data-slot="workflow-close"
+                            @onclick="() => Store.Dispatch(new WorkflowSelected(null))">×</button>
+                </div>
+            </div>
+
+            <div class="wi-editor-shell" data-slot="editor-shell">
+                <main class="wi-editor-main" data-slot="editor-main">
+                    <WorkflowStepEditor Steps="@Store.State.Steps" />
+                </main>
+            </div>
+        </aside>
+    }
+    </div>
+</div>
+
+@code {
+    private string _newName = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += OnStoreChanged;
+        await Effects.LoadAsync(Store);
+    }
+
+    private void OnStoreChanged() => InvokeAsync(StateHasChanged);
+
+    private static string ShortId(Guid id) => id.ToString("N")[..4].ToUpperInvariant();
+
+    private async Task CreateWorkflowAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newName)) return;
+
+        await Effects.CreateAsync(Store, _newName.Trim());
+
+        _newName = string.Empty;
+
+        // Opening it is the point of creating it: the user is taken to the thing they just made.
+        if (Store.State.Selected is { } created)
+            await OpenAsync(created);
+    }
+
+    /// <summary>Saves the open workflow as a new version through its own store.</summary>
+    private async Task SaveAsync() => await Effects.SaveAsync(Store);
+
+    private async Task OpenAsync(Workflow workflow)
+    {
+        ArgumentNullException.ThrowIfNull(workflow);
+
+        var versionId = workflow.Versions.FirstOrDefault(version => version.IsActive)?.Id
+            ?? workflow.Versions.FirstOrDefault()?.Id;
+
+        if (versionId is not { } id) return;
+
+        // Selected in place, so the drawer on this page shows the workflow just opened.
+        await Effects.OpenAsync(Store, workflow, id);
+    }
+
+    public void Dispose() => Store.Changed -= OnStoreChanged;
+}

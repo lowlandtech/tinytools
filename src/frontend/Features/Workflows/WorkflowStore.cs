@@ -78,11 +78,14 @@ public sealed class WorkflowStore
 
             try
             {
+                // A starter step must be valid, because the API refuses an invalid one and creation would fail
+                // with a 400 the user cannot act on. The placeholder is clearly a placeholder, and the editor's
+                // local refusal guides the user to replace it.
                 var starter = new WorkflowStep
                 {
                     Id = "step-1",
                     Type = "template",
-                    Template = null,
+                    Template = "Template.tpl",
                     Output = "output.txt",
                     When = "always",
                     Item = "item",
