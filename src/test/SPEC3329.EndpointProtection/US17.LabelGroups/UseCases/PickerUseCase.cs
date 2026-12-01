@@ -180,17 +180,18 @@ public sealed class PickerUseCase : IAsyncLifetime
         Results["RowsBeforeSearch"] = await page.Locator("[data-slot='label-picker-row']").CountAsync();
         Results["RowTitles"] = string.Join(",", await page.Locator("[data-slot='label-picker-row']").AllInnerTextsAsync());
 
-        await page.Locator("[data-slot='label-picker-search']").FillAsync("Fea");
+        var pickerSearch = page.Locator("[data-slot='label-picker-search']");
+        await pickerSearch.FillAsync("Fea");
+        await pickerSearch.PressAsync("Tab");
         await page.WaitForFunctionAsync("() => document.querySelectorAll('[data-slot=label-picker-row]').length === 1");
         // Record what the field actually holds, and whether the menu survived the fill.
         Results["SearchValue"] = await page.Locator("[data-slot='label-picker-search']").InputValueAsync();
         Results["MenuAfterFill"] = await page.Locator("[data-slot='label-picker-menu']").CountAsync();
-        // The field commits on change, so the re-render follows the Tab. One short settle, then measure.
-        await page.WaitForTimeoutAsync(300);
         Results["RowsAfterSearch"] = await page.Locator("[data-slot='label-picker-row']").CountAsync();
         // ── choosing Low from the exclusive group replaces High ─────────────────
         // Clear the filter and commit it, because the field binds on change.
-        await page.Locator("[data-slot='label-picker-search']").FillAsync("");
+        await pickerSearch.FillAsync("");
+        await pickerSearch.PressAsync("Tab");
         await page.WaitForFunctionAsync("() => document.querySelectorAll('[data-slot=label-picker-row]').length === 3");
         await page.Locator("[data-slot='label-picker-row']", new() { HasTextString = "Low" }).First.ClickAsync();
         // The API call is made from the server-side Blazor circuit, so it is not a browser-network
