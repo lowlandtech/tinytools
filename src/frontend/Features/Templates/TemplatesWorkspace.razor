@@ -426,13 +426,17 @@
                         <section class="wi-meta-section" data-slot="version-controls">
                             @if (VersionStore.State.CurrentVersion is { } defaultVersion && defaultVersion.TemplateId == selected.Id)
                             {
-                                <label class="wi-switch">
-                                    <input type="checkbox" role="switch" aria-label="Default version"
-                                           data-slot="version-default" checked="@defaultVersion.IsActive"
-                                           disabled="@VersionStore.State.IsValidating"
-                                           @onchange="SetVersionDefaultAsync" />
-                                    <span>Default version</span>
-                                </label>
+                                @* The reference's switch: a track and a knob, checked through aria. A native
+                                   checkbox with role="switch" still renders as a checkbox, which is what the report
+                                   showed. *@
+                                <button type="button" class="wi-toggle" role="switch"
+                                        data-slot="version-default"
+                                        aria-checked="@(defaultVersion.IsActive ? "true" : "false")"
+                                        disabled="@VersionStore.State.IsValidating"
+                                        @onclick="() => ToggleVersionDefaultAsync(defaultVersion)">
+                                    <span class="wi-toggle-track"><span class="wi-toggle-knob"></span></span>
+                                    <span class="wi-toggle-label">Default version</span>
+                                </button>
                             }
                         </section>
                     </aside>
@@ -832,6 +836,23 @@
         {
             VersionStore.Dispatch(new TemplateValidateCompleted(null, exception.Message));
         }
+    }
+
+    /// <summary>
+    /// Flips the default flag for one version, which is what the switch means.
+    ///
+    /// The switch states the target rather than parsing a checkbox value: turning it on makes this version the
+    /// default, turning it off leaves the template with none - which the server accepts.
+    /// </summary>
+    private async Task ToggleVersionDefaultAsync(TemplateVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+
+        if (Store.State.Selected is not { } selected) return;
+
+        await VersionEffects.SetVersionDefaultAsync(selected.Id, version.Id, !version.IsActive);
+        await Effects.LoadAsync(Store);
+        VersionEffects.LoadCached(VersionStore, Store.State.Templates);
     }
 
     private async Task SetVersionDefaultAsync(ChangeEventArgs args)

@@ -78,7 +78,13 @@ public sealed class VersionChromeUseCase : IAsyncLifetime
         Results["ValidateInNew"] = await page.Locator("[data-slot='version-validate']").CountAsync();
 
         // ── default is a switch, and the last control on the panel ─────────────
-        Results["DefaultIsSwitch"] = await page.Locator("[data-slot='version-default']").GetAttributeAsync("role") == "switch";
+        // A role alone cannot tell a switch from a checkbox carrying that role, which is what shipped. The track, the
+        // knob and the absence of an input are what make it a switch.
+        Results["DefaultIsSwitch"] = await page.Locator("[data-slot='version-default']").EvaluateAsync<bool>(
+            "e => e.getAttribute('role') === 'switch'"
+            + " && e.querySelector('.wi-toggle-track') !== null"
+            + " && e.querySelector('.wi-toggle-knob') !== null"
+            + " && e.querySelector('input') === null");
         Results["DefaultIsLast"] = await page.Locator("[data-slot='metadata-panel']").EvaluateAsync<bool>(
             "panel => { const own = panel.querySelector('[data-slot=version-default]');"
             + " if (own === null) return false;"
