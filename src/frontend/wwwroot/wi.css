@@ -254,3 +254,13 @@
 .wi-metadata-panel{background:transparent}
 .wi-version-default{display:inline-flex;align-items:center;gap:8px}
 .wi-version-default input{accent-color:var(--dsw-alias-brand-primary);width:15px;height:15px;cursor:pointer;margin:0}
+
+/* ── GitHub-style label editor ─────────────────────────────────────────────────────────────────────────
+   The applied labels, a field that filters and creates, and the catalogue beneath it. The list scrolls so a long
+   catalogue cannot push the panel's other sections out of view. */
+.wi-label-add{display:flex;gap:6px;align-items:center;margin-top:8px}
+.wi-label-add .wi-input{flex:1 1 auto;min-width:0}
+.wi-label-list{display:flex;flex-direction:column;gap:2px;margin-top:8px;max-height:220px;overflow:auto}
+.wi-label-option{display:flex;align-items:center;gap:8px;width:100%;appearance:none;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:12.5px;text-align:left;padding:5px 8px;cursor:pointer}
+.wi-label-option:hover{background:var(--dsw-alias-bg-layer-2)}
+.wi-label-option-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

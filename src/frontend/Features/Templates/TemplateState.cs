@@ -73,8 +73,15 @@ public record TemplateState
         ValidatedFingerprint is not null
         && string.Equals(ValidatedFingerprint, ContentFingerprint, StringComparison.Ordinal);
 
-    /// <summary>Save is available only for content the engine has accepted as it now stands.</summary>
-    public bool CanSave => !IsValidating && IsCurrentContentValid;
+    /// <summary>
+    /// Save is available whenever there is something to write.
+    ///
+    /// It used to require <see cref="IsCurrentContentValid"/>, which made edited content unsaveable: the Editing
+    /// state offers Save and not Validate, so a version could be neither saved nor validated and the only way out
+    /// was Cancel. Validation stays a deliberate act - it is what produces the hash - not a precondition for
+    /// persisting work in progress.
+    /// </summary>
+    public bool CanSave => !IsValidating && !IsSaving && (IsDirty || IsEditing);
 
     private static string Fingerprint(string content, string json, string text) =>
         string.Create(

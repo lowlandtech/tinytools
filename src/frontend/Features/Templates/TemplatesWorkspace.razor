@@ -272,16 +272,7 @@
                     <aside class="wi-metadata-panel" data-slot="metadata-panel" aria-label="Template controls">
                         @if (VersionStore.State.CurrentVersion is { } editableVersion && editableVersion.TemplateId == selected.Id)
                         {
-                            <section class="wi-meta-section" data-slot="version-controls">
-                                @* Default is the last control on the panel, and a switch rather than a checkbox:
-                                   it reads as a setting that is on or off. *@
-                                <label class="wi-version-default wi-toggle">
-                                    <input type="checkbox" role="switch" aria-label="Default version"
-                                           data-slot="version-default" checked="@editableVersion.IsActive"
-                                           disabled="@VersionStore.State.IsValidating"
-                                           @onchange="SetVersionDefaultAsync" />
-                                    <span class="wi-toggle-label">Default version</span>
-                                </label>
+                        <section class="wi-meta-section" data-slot="version-validation">
                                 @if (VersionStore.State.ValidationError is { } validationError)
                                 {
                                     <p class="wi-error" role="alert" data-slot="version-error">@validationError</p>
@@ -295,11 +286,15 @@
                             </section>
                         }
 
-                        <section class="wi-meta-section">
+                        <section class="wi-meta-section" data-slot="label-editor">
+                            @* The GitHub-style editor from the reference: the applied labels, a field that both
+                               filters the catalogue and creates new labels, and the catalogue itself - nothing
+                               hidden behind a trigger, because choosing a label is the point of the section. *@
                             <div class="wi-side-head">
                                 <h3 class="wi-side-label">LABELS</h3>
                                 <a class="wi-btn" data-variant="ghost" href="templates/labels">Manage</a>
                             </div>
+
                             <div class="wi-labels" data-slot="labels">
                                 @foreach (var label in selected.Labels)
                                 {
@@ -312,16 +307,39 @@
                                     </span>
                                 }
                             </div>
-                            <LabelPicker @key="selected.Id" TItem="TemplateLabel"
-                                         Items="_catalogue"
-                                         NameOf="@(label => label.Title)"
-                                         MetaOf="@(label => (double?)label.Value)"
-                                         TagOf="@(label => label.Group?.Name)"
-                                         IsSelected="@(label => selected.Labels.Any(applied => applied.Id == label.Id))"
-                                         OnChosen="@(label => ChooseLabelAsync(selected, label))"
-                                         Placeholder="Add label"
-                                         SearchPlaceholder="Search labels"
-                                         DataSlot="label-picker" />
+
+                            <div class="wi-label-add">
+                                <input class="wi-input" data-slot="label-new"
+                                       placeholder="New label title"
+                                       value="@_newLabelTitle"
+                                       @oninput="e => _newLabelTitle = e.Value?.ToString() ?? string.Empty"
+                                       @onkeydown="OnLabelTitleKeyDown" />
+                                <button type="button" class="wi-btn" data-slot="label-create"
+                                        disabled="@(string.IsNullOrWhiteSpace(_newLabelTitle))"
+                                        @onclick="CreateAndApplyLabelAsync">Create</button>
+                            </div>
+
+                            @* The catalogue, filtered by whatever has been typed. Choosing applies it. *@
+                            <div class="wi-label-list" data-slot="label-catalogue">
+                                @foreach (var label in FilteredCatalogue(selected))
+                                {
+                                    <button type="button" class="wi-label-option"
+                                            data-slot="label-option"
+                                            data-label-id="@label.Id"
+                                            @onclick="() => ChooseLabelAsync(selected, label)">
+                                        <span class="wi-dot" style="background: @label.Color"></span>
+                                        <span class="wi-label-option-name">@label.Title</span>
+                                        @if (label.Group is { } labelGroup)
+                                        {
+                                            <span class="wi-picker-tag">@labelGroup.Name</span>
+                                        }
+                                        @if (selected.Labels.Any(applied => applied.Id == label.Id))
+                                        {
+                                            <span class="wi-picker-check" aria-hidden="true">✓</span>
+                                        }
+                                    </button>
+                                }
+                            </div>
                         </section>
 
                         <section class="wi-meta-section">
@@ -340,6 +358,21 @@
                         <section class="wi-meta-section">
                             <h3 class="wi-side-label">STATE</h3>
                             <p class="wi-side-value" data-slot="state">@(selected.IsActive ? "Active" : "Draft")</p>
+                        </section>
+
+                        @* Default is the last control on the panel: a per-version setting below the template's
+                           own metadata, as a switch because it reads as on or off. *@
+                        <section class="wi-meta-section" data-slot="version-controls">
+                            @if (VersionStore.State.CurrentVersion is { } defaultVersion && defaultVersion.TemplateId == selected.Id)
+                            {
+                                <label class="wi-switch">
+                                    <input type="checkbox" role="switch" aria-label="Default version"
+                                           data-slot="version-default" checked="@defaultVersion.IsActive"
+                                           disabled="@VersionStore.State.IsValidating"
+                                           @onchange="SetVersionDefaultAsync" />
+                                    <span>Default version</span>
+                                </label>
+                            }
                         </section>
                     </aside>
                 </div>
@@ -380,6 +413,9 @@
 
 @code {
     /// <summary>The label catalogue, shared across templates.</summary>
+    /// <summary>What has been typed into the label field: it filters the catalogue and names a new label.</summary>
+    private string _newLabelTitle = string.Empty;
+
     private IReadOnlyList<TemplateLabel> _catalogue = [];
     private IReadOnlyList<TemplateLabelGroup> _labelGroups = [];
 
@@ -830,6 +866,61 @@
     /// The rule lives in <see cref="LabelSelection"/> rather than here, because it is the model's and not
     /// the screen's: a second label from an exclusive group replaces the first.
     /// </summary>
+    /// <summary>
+    /// The catalogue, narrowed by what the user has typed.
+    ///
+    /// An applied label stays listed and ticked: the section shows the catalogue rather than only what is left,
+    /// because removing a label is done from its chip and re-choosing from the list is how a mistake is undone.
+    /// </summary>
+    private IReadOnlyList<TemplateLabel> FilteredCatalogue(Template template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+
+        var needle = _newLabelTitle.Trim();
+
+        return string.IsNullOrEmpty(needle)
+            ? _catalogue
+            : [.. _catalogue.Where(label => label.Title.Contains(needle, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    /// <summary>Enter in the label field creates the typed label and applies it, as the reference does.</summary>
+    private async Task OnLabelTitleKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
+    {
+        if (!string.Equals(args.Key, "Enter", StringComparison.OrdinalIgnoreCase)) return;
+
+        await CreateAndApplyLabelAsync();
+    }
+
+    /// <summary>
+    /// Creates a label with the typed title and applies it in one action.
+    ///
+    /// A label created but not applied would look like nothing happened, and an existing title is reused rather
+    /// than duplicated - typing the same name twice must not make two labels.
+    /// </summary>
+    private async Task CreateAndApplyLabelAsync()
+    {
+        var title = _newLabelTitle.Trim();
+
+        if (title.Length == 0 || Store.State.Selected is not { } selected) return;
+
+        var existing = _catalogue.FirstOrDefault(label =>
+            string.Equals(label.Title, title, StringComparison.OrdinalIgnoreCase));
+
+        var label = existing ?? new TemplateLabel
+        {
+            Id = Guid.NewGuid(),
+            Title = title,
+            Color = "#6d5cff",
+            Value = 1,
+        };
+
+        if (existing is null) _catalogue = [.. _catalogue, label];
+
+        await ChooseLabelAsync(selected, label);
+
+        _newLabelTitle = string.Empty;
+    }
+
     private async Task ChooseLabelAsync(Template template, TemplateLabel label)
     {
         var next = LabelSelection.Toggle([.. template.Labels], label, _labelGroups);

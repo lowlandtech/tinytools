@@ -79,10 +79,12 @@ public sealed class VersionChromeUseCase : IAsyncLifetime
 
         // ── default is a switch, and the last control on the panel ─────────────
         Results["DefaultIsSwitch"] = await page.Locator("[data-slot='version-default']").GetAttributeAsync("role") == "switch";
-        Results["DefaultIsLast"] = await page.Locator("[data-slot='version-controls']").EvaluateAsync<bool>(
-            "section => { const all = section.querySelectorAll('button, input, select, textarea, label');"
-            + " if (all.length === 0) return false; const last = all[all.length - 1];"
-            + " return last.matches('[data-slot=version-default]') || last.querySelector('[data-slot=version-default]') !== null; }");
+        Results["DefaultIsLast"] = await page.Locator("[data-slot='metadata-panel']").EvaluateAsync<bool>(
+            "panel => { const own = panel.querySelector('[data-slot=version-default]');"
+            + " if (own === null) return false;"
+            + " const section = own.closest('section');"
+            + " const sections = [...panel.querySelectorAll('section')];"
+            + " return section !== null && sections.indexOf(section) === sections.length - 1; }");
 
         // ── Edit reveals Cancel and Save ───────────────────────────────────────
         // The click changes the head, so Cancel appearing is the condition to wait for - not a timer.
