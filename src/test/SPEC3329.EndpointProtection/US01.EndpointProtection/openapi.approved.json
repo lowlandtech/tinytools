@@ -129,12 +129,81 @@
     },
     "/api/templates/{templateId}/versions": {
       "post": {
-        "operationId": "CreateTemplateVersion"
+        "tags": [
+          "Templates"
+        ],
+        "description": "Create a numbered version under a template.",
+        "operationId": "CreateTemplateVersion",
+        "parameters": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateVersionDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/api/templates/{templateId}/versions/{versionId}/default": {
       "put": {
-        "operationId": "SetTemplateVersionDefault"
+        "tags": [
+          "Templates"
+        ],
+        "description": "Set or clear the template's default version.",
+        "operationId": "SetTemplateVersionDefault",
+        "parameters": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateVersionDefaultChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/api/templates/render": {
@@ -185,10 +254,229 @@
           }
         }
       }
+    },
+    "/api/workflows": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "description": "List every workflow with its version summaries.",
+        "operationId": "ListWorkflows",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Workflows"
+        ],
+        "description": "Create a workflow with its first version.",
+        "operationId": "CreateWorkflow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkflowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/workflows/{id}": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "description": "Read one workflow with its version summaries.",
+        "operationId": "GetWorkflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/workflows/{id}/versions": {
+      "post": {
+        "tags": [
+          "Workflows"
+        ],
+        "description": "Append an immutable version to a workflow.",
+        "operationId": "AppendWorkflowVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkflowVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/workflows/{id}/versions/{versionId}": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "description": "Read one exact workflow version, payload included.",
+        "operationId": "GetWorkflowVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/workflows/{id}/versions/{versionId}/default": {
+      "put": {
+        "tags": [
+          "Workflows"
+        ],
+        "description": "Make one version the default, clearing every sibling.",
+        "operationId": "SetWorkflowDefaultVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/workflows/{id}/default": {
+      "delete": {
+        "tags": [
+          "Workflows"
+        ],
+        "description": "Remove the default marker from every version.",
+        "operationId": "ClearWorkflowDefaultVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CreateWorkflowRequest": {
+        "required": [
+          "name",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateWorkflowVersionRequest": {
+        "required": [
+          "name",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "string"
+          }
+        }
+      },
       "RenderRequest": {
         "required": [
           "template",
@@ -228,6 +516,12 @@
             "items": {
               "$ref": "#/components/schemas/TemplatePackage"
             }
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateLabel"
+            }
           }
         }
       },
@@ -250,6 +544,82 @@
           },
           "package": {
             "$ref": "#/components/schemas/TemplatePackage"
+          }
+        }
+      },
+      "TemplateLabel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "groupId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "group": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TemplateLabelGroup"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Template"
+            }
+          }
+        }
+      },
+      "TemplateLabelGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "exclusive": {
+            "type": "boolean"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateLabel"
+            }
           }
         }
       },
@@ -323,6 +693,9 @@
               "boolean"
             ]
           },
+          "state": {
+            "$ref": "#/components/schemas/TemplateVersionState"
+          },
           "templateId": {
             "type": "string",
             "format": "uuid"
@@ -331,6 +704,49 @@
             "$ref": "#/components/schemas/Template"
           }
         }
+      },
+      "TemplateVersionDefaultChange": {
+        "required": [
+          "isDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "isDefault": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TemplateVersionDraft": {
+        "required": [
+          "content",
+          "json",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "json": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dataType": {
+            "type": "string",
+            "default": "Workspace"
+          }
+        }
+      },
+      "TemplateVersionState": {
+        "type": "integer"
       }
     },
     "securitySchemes": {
@@ -344,7 +760,7 @@
   },
   "security": [
     {
-      "TinytoolsApiKey": [ ]
+      "TinytoolsApiKey": []
     }
   ],
   "tags": [
