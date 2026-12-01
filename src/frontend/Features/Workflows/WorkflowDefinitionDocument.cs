@@ -39,4 +39,12 @@ public sealed class WorkflowDefinitionDocument
         Variables = definition.Variables,
         Steps = definition.Steps,
     };
+
+    /// <summary>
+    /// The options used to read and write a document.
+    ///
+    /// Case-insensitive because the wire format is camelCase while these properties are PascalCase, and symmetric
+    /// because a document written with these options must always be readable by them.
+    /// </summary>
+    public static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 }

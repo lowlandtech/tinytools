@@ -59,7 +59,8 @@ public sealed class WorkflowStore
                 var definition = await library.GetVersionDefinitionAsync(workflow.Id, versionId, ct)
                     ?? "{}";
 
-                var document = JsonSerializer.Deserialize<WorkflowDefinitionDocument>(definition) ?? new();
+                var document = JsonSerializer.Deserialize<WorkflowDefinitionDocument>(
+                    definition, WorkflowDefinitionDocument.JsonOptions) ?? new();
 
                 store.Dispatch(new WorkflowOpened(workflow, document, versionId));
             }
@@ -94,7 +95,7 @@ public sealed class WorkflowStore
                 };
 
                 var workflow = await library.CreateAsync(
-                    name.Trim(), JsonSerializer.Serialize(document), ct);
+                    name.Trim(), JsonSerializer.Serialize(document, WorkflowDefinitionDocument.JsonOptions), ct);
 
                 store.Dispatch(new WorkflowsLoaded([.. store.State.Workflows, workflow]));
 
@@ -139,7 +140,7 @@ public sealed class WorkflowStore
                 };
 
                 await library.AppendVersionAsync(
-                    workflow.Id, string.Empty, JsonSerializer.Serialize(document), ct);
+                    workflow.Id, string.Empty, JsonSerializer.Serialize(document, WorkflowDefinitionDocument.JsonOptions), ct);
 
                 store.Dispatch(new WorkflowSaved());
                 await LoadAsync(store, ct);

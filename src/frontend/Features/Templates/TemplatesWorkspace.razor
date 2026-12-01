@@ -189,6 +189,29 @@
              @onkeydown="OnSplitterKeyDown" @ref="_splitter"></div>
 
         @* ── right drawer ───────────────────────────────────────────────── *@
+        @* A workflow opens in the same drawer surface, with its own head and the step editor as its body. *@
+        @if (Workflows.State.Selected is { } drawerWorkflow)
+        {
+            <aside class="wi-drawer" data-slot="workflow-drawer">
+                <div class="wi-drawer-head">
+                    <strong class="wi-editor-title" data-slot="workflow-current">@drawerWorkflow.Name</strong>
+                    <div class="wi-drawer-head-actions" data-slot="workflow-actions">
+                        <button type="button" class="wi-btn" data-variant="primary" data-slot="workflow-save"
+                                disabled="@(!Workflows.State.CanSave)"
+                                @onclick="() => SaveWorkflowAsync()">Save</button>
+                        <button class="wi-btn" data-variant="ghost" data-slot="workflow-close"
+                                @onclick="() => Workflows.Dispatch(new WorkflowSelected(null))">×</button>
+                    </div>
+                </div>
+
+                <div class="wi-editor-shell" data-slot="editor-shell">
+                    <main class="wi-editor-main" data-slot="editor-main">
+                        <WorkflowStepEditor Steps="@Workflows.State.Steps" />
+                    </main>
+                </div>
+            </aside>
+        }
+
         @if (Store.State.Selected is { } selected)
         {
             var storedVersion = VersionStore.State.CurrentVersion;
@@ -243,7 +266,7 @@
                         {
                             @* A workflow's version is an ordered step list, so the tabs give way to it entirely. *@
                             <section class="wi-version-editor" data-slot="version-editor" data-workflow-id="@openWorkflow.Id">
-                                <WorkflowStepEditor />
+                        <WorkflowStepEditor Steps="@Workflows.State.Steps" />
                             </section>
                         }
                         else if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
@@ -462,6 +485,8 @@
     private ElementReference _splitter;
     private IJSObjectReference? _splitterModule;
     private DotNetObjectReference<TemplatesWorkspace>? _splitterCallback;
+    /// <summary>The editor, so the page can ask it to render when its own state changes.</summary>
+
     private bool _splitterAttached;
     private const int VersionPageSize = 1;
     private int _versionPageIndex;
@@ -638,6 +663,9 @@
     /// The version chosen is the declared default, because that is what the workflow says is current; the editor can
     /// page to another once it is open.
     /// </summary>
+    /// <summary>Saves the open workflow as a new version through its own store.</summary>
+    private async Task SaveWorkflowAsync() => await WorkflowEffects.SaveAsync(Workflows);
+
     private async Task OpenWorkflowAsync(Workflow workflow)
     {
         ArgumentNullException.ThrowIfNull(workflow);

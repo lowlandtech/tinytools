@@ -70,7 +70,8 @@ public sealed class WorkflowService(TinyToolsDbContext database)
     public async Task<WorkflowVersion?> AppendVersionAsync(
         Guid workflowId, string name, string definition, CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        // The name is optional: the version below is named v{count+1} when the caller does not supply one. Throwing
+        // here made a legitimate request a server fault, because the caller only ever sees a 500.
         WorkflowDefinitionGuard.EnsureValid(definition);
 
         var workflow = await database.Workflows

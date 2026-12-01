@@ -26,6 +26,11 @@ public static class WorkflowReducer
         WorkflowOpened a => state with
         {
             SelectedId = a.Workflow.Id,
+            // The opened workflow joins the list if it is not there yet: Selected reads from the list, so without
+            // this an opened workflow would have an id and resolve to nothing.
+            Workflows = state.Workflows.Any(item => item.Id == a.Workflow.Id)
+                ? state.Workflows
+                : [.. state.Workflows, a.Workflow],
             Document = a.Document,
             Steps = a.Document.Steps,
             Name = a.Document.Name ?? a.Workflow.Name,

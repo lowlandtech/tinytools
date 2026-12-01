@@ -15,12 +15,12 @@
 *@
 <div class="wi-step-editor" data-slot="step-editor">
     <div class="wi-step-list" data-slot="step-list">
-        @if (Store.State.Steps.Count == 0)
+        @if (Steps.Count == 0)
         {
             <p class="wi-empty" data-slot="steps-empty">This workflow has no steps yet.</p>
         }
 
-        @foreach (var (step, index) in Store.State.Steps.Select((value, position) => (value, position)))
+        @foreach (var (step, index) in Steps.Select((value, position) => (value, position)))
         {
             <div class="wi-step-row" data-slot="step-row" data-step-index="@index"
                  data-step-id="@step.Id" data-step-type="@step.Type"
@@ -38,7 +38,7 @@
                         disabled="@(index == 0)"
                         @onclick="() => Store.Dispatch(new WorkflowStepMoved(index, index - 1))">↑</button>
                 <button type="button" class="wi-btn" data-variant="ghost" data-slot="step-down"
-                        disabled="@(index >= Store.State.Steps.Count - 1)"
+                        disabled="@(index >= Steps.Count - 1)"
                         @onclick="() => Store.Dispatch(new WorkflowStepMoved(index, index + 1))">↓</button>
                 <button type="button" class="wi-btn" data-variant="ghost" data-slot="step-remove"
                         @onclick="() => Store.Dispatch(new WorkflowStepRemoved(index))">Remove</button>
@@ -124,6 +124,26 @@
 </div>
 
 @code {
+    /// <summary>
+    /// The steps to show, passed by the parent that owns the drawer.
+    ///
+    /// This is what makes the binding explicit: a child with no parameters cannot be re-rendered by a parent change,
+    /// because Blazor has nothing to compare. Passing the list means the drawer's state and the editor's view are the
+    /// same value rather than two subscriptions hoping to agree.
+    /// </summary>
+    [Parameter, EditorRequired] public IReadOnlyList<WorkflowStep> Steps { get; set; } = [];
+
+    /// <summary>
+    /// Invoked by the parent whenever the workflow state changes outside a parameter update.
+    ///
+    /// A child does not render because its parent did; it renders because its parameters changed or because something
+    /// calls StateHasChanged on it. This callback is that call, made explicit by the parent that owns the state.
+    /// </summary>
+    [Parameter] public EventCallback OnStateChanged { get; set; }
+
+    /// <summary>Raised by the parent to ask this component to render again.</summary>
+    public void Render() => StateHasChanged();
+
     private static readonly string[] WhenValues = ["always", "changed", "never"];
 
     protected override void OnInitialized() => Store.Changed += OnStoreChanged;
@@ -140,7 +160,7 @@
     {
         Store.Dispatch(new WorkflowStepAdded(new WorkflowStep
         {
-            Id = $"step-{Store.State.Steps.Count + 1}",
+            Id = $"step-{Steps.Count + 1}",
             Type = "template",
             Output = "output.txt",
             When = "always",
@@ -154,7 +174,7 @@
     {
         Store.Dispatch(new WorkflowStepAdded(new WorkflowStep
         {
-            Id = $"step-{Store.State.Steps.Count + 1}",
+            Id = $"step-{Steps.Count + 1}",
             Type = "command",
             When = "always",
             Item = "item",
