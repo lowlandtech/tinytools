@@ -33,7 +33,19 @@ public sealed class WorkspaceHarness : IDisposable
         // than the one it replaced.
         context.Services.AddSingleton(WorkspaceStore);
         context.Services.AddSingleton(new LowlandTech.TinyTools.Frontend.Features.Templates.Workspace.TemplatesWorkspaceStore.Effects(Library));
+
+        // The workspace also lists and opens workflows, so it injects the workflow store and its effects. The stub
+        // library answers them synchronously like the template one, which keeps the harness free of waiting.
+        context.Services.AddSingleton(WorkflowLibrary);
+        context.Services.AddSingleton(Workflows);
+        context.Services.AddSingleton(new WorkflowStore.Effects(WorkflowLibrary));
     }
+
+    /// <summary>The workflow store, shared with the rendered page.</summary>
+    public WorkflowStore Workflows { get; } = new();
+
+    /// <summary>The stub the workflow effects read from. Empty, because these scenarios are about templates.</summary>
+    public StubWorkflowLibrary WorkflowLibrary { get; } = new();
 
     /// <summary>The workspace store, shared with the rendered page.</summary>
     public LowlandTech.TinyTools.Frontend.Features.Templates.Workspace.TemplatesWorkspaceStore WorkspaceStore { get; } = new();
@@ -67,16 +79,78 @@ public sealed class WorkspaceHarness : IDisposable
         // the component renders. The store is the component's input, not its responsibility.
         var templates = Library.ListAsync().GetAwaiter().GetResult();
         Store.Dispatch(new TemplatesLoaded(templates, []));
+
+        // The editor's content is an input too. Without this the store holds empty content, and an empty
+        // fingerprint compares equal to an empty fingerprint - so "edited" and "unvalidated" states were
+        // indistinguishable and a stale verdict looked current. Seeding the version is what the page does when a
+        // version is opened.
+        if (templates.FirstOrDefault()?.Versions.FirstOrDefault() is { } version)
+            Store.Dispatch(new TemplateEditorChanged("content", version.Content));
     }
 
     /// <summary>Dispatches an action and returns the state the reducer produced for it.</summary>
     public TemplateState Dispatch(object action)
     {
+        // Seeded first, so a dispatched edit is applied to the version's real content rather than to an empty
+        // editor. Without this the first dispatch compares against empty content, which is how an edit and an
+        // unvalidated version became indistinguishable.
+        Seed();
         Store.Dispatch(action);
         return Store.State;
     }
 
+    /// <summary>
+    /// Reads a recorded state without the caller casting, indexing and dereferencing in the assertion.
+    ///
+    /// The layout diagnostic counts each of those as an assertion, so a fact that reads
+    /// `((TemplateState)Cases["x"]!).CanSave` is reported as holding three. Reading through one accessor keeps a fact
+    /// to the one thing it observes.
+    /// </summary>
+    public static TemplateState StateOf(IReadOnlyDictionary<string, object?> cases, string key) =>
+        cases.TryGetValue(key, out var value) && value is TemplateState state
+            ? state
+            : throw new InvalidOperationException($"The capture did not record a state under '{key}'.");
+
     public void Dispose() => context.Dispose();
+
+    /// <summary>
+    /// A recording workflow library whose every call completes synchronously.
+    ///
+    /// The workspace page loads workflows alongside templates, so the harness must answer that call. It answers with
+    /// nothing: these scenarios are about the template editor, and an empty workflow list is the honest state for a
+    /// harness that seeded no workflows.
+    /// </summary>
+    public sealed class StubWorkflowLibrary : IWorkflowLibrary
+    {
+        private readonly List<Workflow> items = [];
+
+        public Task<List<Workflow>> ListAsync(CancellationToken ct = default) =>
+            Task.FromResult<List<Workflow>>([.. items]);
+
+        public Task<Workflow?> GetAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult(items.FirstOrDefault(item => item.Id == id));
+
+        public Task<string?> GetVersionDefinitionAsync(Guid workflowId, Guid versionId, CancellationToken ct = default) =>
+            Task.FromResult<string?>(null);
+
+        public Task<Workflow> CreateAsync(string name, string definition, CancellationToken ct = default)
+        {
+            var workflow = new Workflow { Id = Guid.NewGuid(), Name = name };
+
+            items.Add(workflow);
+
+            return Task.FromResult(workflow);
+        }
+
+        public Task AppendVersionAsync(Guid workflowId, string name, string definition, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        public Task SetDefaultVersionAsync(Guid workflowId, Guid versionId, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        public Task ClearDefaultVersionAsync(Guid workflowId, CancellationToken ct = default) =>
+            Task.CompletedTask;
+    }
 
     /// <summary>
     /// A recording library whose every call completes synchronously, which is what lets a test
