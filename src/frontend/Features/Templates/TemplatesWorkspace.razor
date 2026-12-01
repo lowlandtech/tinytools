@@ -42,9 +42,8 @@
                             <input class="wi-input wi-cmd-input"
                                    data-slot="search"
                                    placeholder="@(Store.State.Selected is null ? "Search id, title or label" : "Press Enter or click New version")"
-                                   value="@(Store.State.Selected is null ? Store.State.Search : string.Empty)"
-                                   readonly="@(Store.State.Selected is not null)"
-                                   @oninput="OnSearch"
+                                   value="@(Store.State.Selected is null ? Store.State.Search : _newVersionCommand)"
+                                   @oninput="OnCommandInput"
                                    @onkeydown="OnSearchKeyDown" />
                         </div>
 
@@ -59,10 +58,24 @@
                                         @onclick="() => Store.Dispatch(new WorkspaceCreateGroupOpened(true))">
                                     <span class="wi-cmd-row-name">New group</span>
                                 </button>
-                                <button class="wi-cmd-row" data-slot="cmd-search"
-                                        @onclick="() => Store.Dispatch(new WorkspaceCommandMenuToggled(false))">
-                                    <span class="wi-cmd-row-name">Search</span>
-                                </button>
+                                @if (Store.State.Selected is not null)
+                                {
+                                    @* The action a selected template makes available, with the shortcut it is
+                                       bound to - the same shape the labels menu uses for New label. *@
+                                    <button class="wi-cmd-row" data-slot="cmd-new-version"
+                                            @onclick="CreateVersionAsync">
+                                        <span class="wi-cmd-row-name">New version</span>
+                                        <span style="flex:1"></span>
+                                        <span class="wi-cmd-kbd">Enter</span>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button class="wi-cmd-row" data-slot="cmd-search"
+                                            @onclick="() => Store.Dispatch(new WorkspaceCommandMenuToggled(false))">
+                                        <span class="wi-cmd-row-name">Search</span>
+                                    </button>
+                                }
                             </div>
                         }
                     </div>
@@ -155,148 +168,151 @@
         @* ── right drawer ───────────────────────────────────────────────── *@
         @if (Store.State.Selected is { } selected)
         {
+            var storedVersion = VersionStore.State.CurrentVersion;
+            var displayedVersion = storedVersion?.TemplateId == selected.Id ? storedVersion : VersionForPage(selected);
             <aside class="wi-drawer" data-slot="drawer">
                 <div class="wi-drawer-head">
-                    <span class="wi-id">@ShortId(selected.Id)</span>
-                    <strong style="flex:1">@selected.Name</strong>
+                    <strong class="wi-editor-title" data-slot="version-current" data-version-name="@displayedVersion?.Name">
+                        @selected.Name:@(displayedVersion?.Name ?? "—")
+                    </strong>
                     <button class="wi-btn" data-variant="ghost" data-slot="close"
                             @onclick="() => Store.Dispatch(new WorkspaceTemplateSelected(null))">×</button>
                 </div>
 
-                <div class="wi-pane-main">
-                    <div class="wi-side-head">
-                        <h3 class="wi-side-label">Versions</h3>
-                    </div>
-                    @if (VersionForPage(selected) is { } pageVersion)
-                    {
-                        <div class="wi-version-current" data-slot="version-current" data-version-name="@pageVersion.Name">
-                            <span>@pageVersion.Name</span>
+                <div class="wi-editor-shell" data-slot="editor-shell">
+                    <main class="wi-editor-main" data-slot="editor-main">
+                        @if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
+                        {
+                            <section class="wi-version-editor" data-slot="version-editor" data-version-id="@currentVersion.Id">
+                                <div class="wi-tabs" role="tablist" aria-label="Version editor">
+                                    <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-content"
+                                            aria-selected="@(VersionStore.State.VersionSubTab == "content")"
+                                            @onclick='() => SelectEditorTab("content")'>Content</button>
+                                    <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-text"
+                                            aria-selected="@(VersionStore.State.VersionSubTab == "text")"
+                                            @onclick='() => SelectEditorTab("text")'>Text</button>
+                                    <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-data"
+                                            aria-selected="@(VersionStore.State.VersionSubTab == "data")"
+                                            @onclick='() => SelectEditorTab("data")'>Data</button>
+                                </div>
+                                <div class="wi-editor-body" data-slot="editor-body">
+                                    @switch (VersionStore.State.VersionSubTab)
+                                    {
+                                        case "text":
+                                            <textarea class="wi-textarea wi-editor-textarea" data-slot="version-text" aria-label="Text"
+                                                      value="@VersionStore.State.VersionText"
+                                                      @oninput='e => OnVersionChanged("text", e)'></textarea>
+                                            break;
+                                        case "data":
+                                            <textarea class="wi-textarea wi-editor-textarea" data-slot="version-data" aria-label="Data (JSON)"
+                                                      value="@VersionStore.State.VersionJson"
+                                                      @oninput='e => OnVersionChanged("json", e)'></textarea>
+                                            break;
+                                        default:
+                                            <textarea class="wi-textarea wi-editor-textarea" data-slot="version-content" aria-label="Content"
+                                                      value="@VersionStore.State.VersionContent"
+                                                      @oninput='e => OnVersionChanged("content", e)'></textarea>
+                                            break;
+                                    }
+                                </div>
+                            </section>
+                        }
+                        else
+                        {
+                            <div class="wi-editor-empty" data-slot="editor-empty">This template has no versions yet.</div>
+                        }
+
+                        <div class="wi-version-pager" data-slot="version-pager">
+                            <span class="wi-pager-text" data-slot="version-pager-text">@VersionPagerText(selected)</span>
                             <span style="flex:1"></span>
-                            <span class="wi-weight">@pageVersion.Content.Length chars</span>
-                            @if (pageVersion.IsActive)
-                            {
-                                <span class="wi-version-default-badge">Default</span>
-                            }
+                            <button type="button" class="wi-btn" data-slot="version-previous"
+                                    disabled="@(_versionPageIndex <= 0)"
+                                    @onclick="() => ChangeVersionPageAsync(selected, _versionPageIndex - 1)">Previous</button>
+                            <button type="button" class="wi-btn" data-slot="version-next"
+                                    disabled="@(_versionPageIndex >= VersionPageCount(selected) - 1)"
+                                    @onclick="() => ChangeVersionPageAsync(selected, _versionPageIndex + 1)">Next</button>
                         </div>
-                    }
-                    @if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
-                    {
-                        <section class="wi-version-editor" data-slot="version-editor" data-version-id="@currentVersion.Id">
-                            <div class="wi-tabs" role="tablist" aria-label="Version editor">
-                                <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-content"
-                                        aria-selected="@(VersionStore.State.VersionSubTab == "content")"
-                                        @onclick='() => SelectEditorTab("content")'>Content</button>
-                                <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-text"
-                                        aria-selected="@(VersionStore.State.VersionSubTab == "text")"
-                                        @onclick='() => SelectEditorTab("text")'>Text</button>
-                                <button type="button" role="tab" class="wi-tab" data-slot="editor-tab-data"
-                                        aria-selected="@(VersionStore.State.VersionSubTab == "data")"
-                                        @onclick='() => SelectEditorTab("data")'>Data</button>
-                            </div>
+                    </main>
 
-                            @switch (VersionStore.State.VersionSubTab)
-                            {
-                                case "text":
-                                    <textarea class="wi-textarea" data-slot="version-text" aria-label="Text"
-                                              value="@VersionStore.State.VersionText"
-                                              @oninput='e => OnVersionChanged("text", e)'></textarea>
-                                    break;
-                                case "data":
-                                    <textarea class="wi-textarea" data-slot="version-data" aria-label="Data (JSON)"
-                                              value="@VersionStore.State.VersionJson"
-                                              @oninput='e => OnVersionChanged("json", e)'></textarea>
-                                    break;
-                                default:
-                                    <textarea class="wi-textarea" data-slot="version-content" aria-label="Content"
-                                              value="@VersionStore.State.VersionContent"
-                                              @oninput='e => OnVersionChanged("content", e)'></textarea>
-                                    break;
-                            }
-
-                            <div class="wi-version-actions">
+                    <aside class="wi-metadata-panel" data-slot="metadata-panel" aria-label="Template controls">
+                        @if (VersionStore.State.CurrentVersion is { } editableVersion && editableVersion.TemplateId == selected.Id)
+                        {
+                            <section class="wi-meta-section" data-slot="version-controls">
                                 <label class="wi-version-default">
                                     <input type="checkbox" role="switch" aria-label="Default version"
-                                           data-slot="version-default" checked="@currentVersion.IsActive"
+                                           data-slot="version-default" checked="@editableVersion.IsActive"
                                            disabled="@VersionStore.State.IsValidating"
                                            @onchange="SetVersionDefaultAsync" />
                                     <span>Default version</span>
                                 </label>
-                                <button type="button" class="wi-btn" data-slot="version-validate"
-                                        disabled="@VersionStore.State.IsValidating"
-                                        @onclick="ValidateVersionAsync">Validate</button>
-                                <button type="button" class="wi-btn" data-variant="primary" data-slot="version-save"
-                                        disabled="@(!VersionStore.State.CanSave)"
-                                        @onclick="SaveVersionAsync">Save</button>
+                                <div class="wi-version-actions">
+                                    <button type="button" class="wi-btn" data-slot="version-validate"
+                                            disabled="@VersionStore.State.IsValidating"
+                                            @onclick="ValidateVersionAsync">Validate</button>
+                                    <button type="button" class="wi-btn" data-variant="primary" data-slot="version-save"
+                                            disabled="@(!VersionStore.State.CanSave)"
+                                            @onclick="SaveVersionAsync">Save</button>
+                                </div>
+                                @if (VersionStore.State.ValidationError is { } validationError)
+                                {
+                                    <p class="wi-error" role="alert" data-slot="version-error">@validationError</p>
+                                }
+                                else if (VersionStore.State.ValidationResult is { } validation)
+                                {
+                                    <p class="@(validation.Valid ? "wi-version-valid" : "wi-error")" data-slot="version-validation">
+                                        @(validation.Valid ? "Version is valid." : validation.Output)
+                                    </p>
+                                }
+                            </section>
+                        }
+
+                        <section class="wi-meta-section">
+                            <div class="wi-side-head">
+                                <h3 class="wi-side-label">LABELS</h3>
+                                <a class="wi-btn" data-variant="ghost" href="templates/labels">Manage</a>
                             </div>
-                            @if (VersionStore.State.ValidationError is { } validationError)
-                            {
-                                <p class="wi-error" role="alert" data-slot="version-error">@validationError</p>
-                            }
-                            else if (VersionStore.State.ValidationResult is { } validation)
-                            {
-                                <p class="@(validation.Valid ? "wi-version-valid" : "wi-error")" data-slot="version-validation">
-                                    @(validation.Valid ? "Version is valid." : validation.Output)
-                                </p>
-                            }
+                            <div class="wi-labels" data-slot="labels">
+                                @foreach (var label in selected.Labels)
+                                {
+                                    <span class="wi-chip" data-slot="label"
+                                          style="border-color: @label.Color; color: @label.Color">
+                                        <span class="wi-dot" style="background: @label.Color"></span>
+                                        @label.Title
+                                        <button class="wi-chip-x" data-slot="remove-label"
+                                                @onclick="() => RemoveLabelAsync(label.Id)">×</button>
+                                    </span>
+                                }
+                            </div>
+                            <LabelPicker @key="selected.Id" TItem="TemplateLabel"
+                                         Items="_catalogue"
+                                         NameOf="@(label => label.Title)"
+                                         MetaOf="@(label => (double?)label.Value)"
+                                         TagOf="@(label => label.Group?.Name)"
+                                         IsSelected="@(label => selected.Labels.Any(applied => applied.Id == label.Id))"
+                                         OnChosen="@(label => ChooseLabelAsync(selected, label))"
+                                         Placeholder="Add label"
+                                         SearchPlaceholder="Search labels"
+                                         DataSlot="label-picker" />
                         </section>
-                    }
 
-                    <div class="wi-side-head">
-                        <h3 class="wi-side-label">LABELS</h3>
-                        @* The catalogue lives on its own screen, so the drawer points at it. Without
-                           this the manager existed and nothing linked to it. *@
-                        <a class="wi-btn" data-variant="ghost" href="templates/labels">Manage</a>
-                    </div>
-                    <div class="wi-labels" data-slot="labels">
-                        @foreach (var label in selected.Labels)
-                        {
-                            <span class="wi-chip" data-slot="label"
-                                  style="border-color: @label.Color; color: @label.Color">
-                                <span class="wi-dot" style="background: @label.Color"></span>
-                                @label.Title
-                                <button class="wi-chip-x" data-slot="remove-label"
-                                        @onclick="() => RemoveLabelAsync(label.Id)">×</button>
-                            </span>
-                        }
-                    </div>
-
-                    @* The picker, the same control the labels screen uses. A label is chosen from the
-                       catalogue rather than invented here, and the chip above only removes one. *@
-                    <LabelPicker @key="selected.Id" TItem="TemplateLabel"
-                                 Items="_catalogue"
-                                 NameOf="@(label => label.Title)"
-                                 MetaOf="@(label => (double?)label.Value)"
-                                 TagOf="@(label => label.Group?.Name)"
-                                 IsSelected="@(label => selected.Labels.Any(applied => applied.Id == label.Id))"
-                                 OnChosen="@(label => ChooseLabelAsync(selected, label))"
-                                 Placeholder="Add label"
-                                 SearchPlaceholder="Search labels"
-                                 DataSlot="label-picker" />
-
-                    <h3 class="wi-side-label">GROUP</h3>
-                    <p class="wi-weight" data-slot="group">@GroupOf(selected)</p>
-
-                    <h3 class="wi-side-label">BOARDS</h3>
-                    <div class="wi-labels">
-                        @foreach (var package in selected.Packages)
-                        {
-                            <span class="wi-chip" data-slot="board-chip">@package.Id</span>
-                        }
-                    </div>
-
-                    <h3 class="wi-side-label">STATE</h3>
-                    <p class="wi-weight" data-slot="state">@(selected.IsActive ? "Active" : "Draft")</p>
-                </div>
-
-                <div class="wi-version-pager" data-slot="version-pager">
-                    <span class="wi-pager-text" data-slot="version-pager-text">@VersionPagerText(selected)</span>
-                    <span style="flex:1"></span>
-                    <button type="button" class="wi-btn" data-slot="version-previous"
-                            disabled="@(_versionPageIndex <= 0)"
-                            @onclick="() => ChangeVersionPageAsync(selected, _versionPageIndex - 1)">Previous</button>
-                    <button type="button" class="wi-btn" data-slot="version-next"
-                            disabled="@(_versionPageIndex >= VersionPageCount(selected) - 1)"
-                            @onclick="() => ChangeVersionPageAsync(selected, _versionPageIndex + 1)">Next</button>
+                        <section class="wi-meta-section">
+                            <h3 class="wi-side-label">GROUP</h3>
+                            <p class="wi-side-value" data-slot="group">@GroupOf(selected)</p>
+                        </section>
+                        <section class="wi-meta-section">
+                            <h3 class="wi-side-label">BOARDS</h3>
+                            <div class="wi-labels">
+                                @foreach (var package in selected.Packages)
+                                {
+                                    <span class="wi-chip" data-slot="board-chip">@package.Id</span>
+                                }
+                            </div>
+                        </section>
+                        <section class="wi-meta-section">
+                            <h3 class="wi-side-label">STATE</h3>
+                            <p class="wi-side-value" data-slot="state">@(selected.IsActive ? "Active" : "Draft")</p>
+                        </section>
+                    </aside>
                 </div>
             </aside>
         }
@@ -345,6 +361,7 @@
     private string _newContent = string.Empty;
     private string _newJson = "{}";
     private string _newText = string.Empty;
+    private string _newVersionCommand = string.Empty;
     private ElementReference _rootRow;
     private ElementReference _listColumn;
     private ElementReference _splitter;
@@ -370,7 +387,7 @@
         {
             await Effects.LoadAsync(Store);
             BuildCatalogue();
-            await VersionEffects.LoadAsync(VersionStore);
+            VersionEffects.LoadCached(VersionStore, Store.State.Templates);
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
@@ -507,6 +524,7 @@
     {
         if (Store.State.SelectedTemplateId == templateId)
         {
+            _newVersionCommand = string.Empty;
             Store.Dispatch(new WorkspaceTemplateSelected(null));
             _versionPageIndex = 0;
             return;
@@ -524,6 +542,7 @@
         }
 
         Store.Dispatch(new WorkspaceTemplateSelected(templateId));
+        _newVersionCommand = string.Empty;
         _versionPageIndex = 0;
         var selected = Store.State.Selected;
         var version = selected?.Versions.FirstOrDefault(item => item.IsActive) ?? selected?.Versions.FirstOrDefault();
@@ -606,7 +625,7 @@
                     VersionStore.State.VersionText,
                     currentVersion.DataType));
             await Effects.LoadAsync(Store);
-            await VersionEffects.LoadAsync(VersionStore);
+            VersionEffects.LoadCached(VersionStore, Store.State.Templates);
             var refreshed = Store.State.Selected;
             if (refreshed is not null)
             {
@@ -614,6 +633,7 @@
                 _versionPageIndex = index < 0 ? 0 : index / VersionPageSize;
             }
             await SelectVersionAsync(created);
+            _newVersionCommand = string.Empty;
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
@@ -636,6 +656,7 @@
             };
             await VersionEffects.SetVersionDefaultAsync(selected.Id, currentVersion.Id, isDefault);
             await Effects.LoadAsync(Store);
+            VersionEffects.LoadCached(VersionStore, Store.State.Templates);
             var preservedTab = VersionStore.State.VersionSubTab;
             await VersionEffects.SelectNodeAsync(VersionStore,
                 new TemplateSelectNode($"version:{currentVersion.Id}", currentVersion.Name, "version", currentVersion.Id));
@@ -679,8 +700,14 @@
         }
     }
 
-    private void OnSearch(ChangeEventArgs args) =>
-        Store.Dispatch(new WorkspaceSearchChanged(args.Value?.ToString() ?? string.Empty));
+    private void OnCommandInput(ChangeEventArgs args)
+    {
+        var value = args.Value?.ToString() ?? string.Empty;
+        if (Store.State.Selected is null)
+            Store.Dispatch(new WorkspaceSearchChanged(value));
+        else
+            _newVersionCommand = value;
+    }
 
     private void OnCommandKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
     {
@@ -751,7 +778,16 @@
         var next = LabelSelection.Toggle([.. template.Labels], label, _labelGroups);
 
         if (Store.State.Selected is { } selected)
-            await Effects.SetLabelsAsync(Store, selected, next);
+        {
+            try
+            {
+                await Effects.SetLabelsAsync(Store, selected, next);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException)
+            {
+                Store.Dispatch(new WorkspaceFailed(exception.Message));
+            }
+        }
     }
 
     private async Task AddLabelAsync()

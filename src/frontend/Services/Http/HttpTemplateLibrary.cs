@@ -36,7 +36,30 @@ public sealed class HttpTemplateLibrary(HttpClient client) : ITemplateLibrary
 
     public async Task<Template?> UpdateAsync(Template template, CancellationToken ct = default)
     {
-        var response = await client.PutAsJsonAsync($"{RoutePrefix}/{template.Id}", template, ct);
+        // TemplateLabel and TemplateLabelGroup carry inverse navigation collections. Posting the
+        // entities directly creates a JSON cycle when the workspace saves selected labels. The
+        // update contract only consumes the template fields and label identities, so send that
+        // bounded shape and flatten group metadata without its back-reference.
+        var update = new
+        {
+            template.Id,
+            template.Name,
+            template.IsActive,
+            Labels = template.Labels.Select(label => new
+            {
+                label.Id,
+                label.Title,
+                label.Color,
+                label.Value,
+                label.GroupId,
+                label.IsDefault,
+                Group = label.Group is { } group
+                    ? new { group.Id, group.Name, group.Type, group.Exclusive, group.Formula }
+                    : null,
+            }),
+        };
+
+        var response = await client.PutAsJsonAsync($"{RoutePrefix}/{template.Id}", update, ct);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<Template>(ct);
