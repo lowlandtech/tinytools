@@ -85,10 +85,12 @@ public sealed class VersionChromeUseCase : IAsyncLifetime
             + " return last.matches('[data-slot=version-default]') || last.querySelector('[data-slot=version-default]') !== null; }");
 
         // ── Edit reveals Cancel and Save ───────────────────────────────────────
+        // The click changes the head, so Cancel appearing is the condition to wait for - not a timer.
         if (await page.Locator("[data-slot='version-edit']").CountAsync() == 1)
         {
             await page.Locator("[data-slot='version-edit']").ClickAsync();
-            await page.WaitForTimeoutAsync(250);
+            await page.Locator("[data-slot='version-cancel']")
+                .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 8000 });
         }
 
         Results["CancelInEditing"] = await page.Locator("[data-slot='version-cancel']").CountAsync();
