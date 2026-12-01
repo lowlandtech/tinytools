@@ -6,6 +6,7 @@ global using LowlandTech.TinyTools.Api.Domain;
 global using LowlandTech.TinyTools.Api.Endpoints;
 global using LowlandTech.TinyTools.Api.Services;
 global using LowlandTech.TinyTools.Core.Abstractions;
+global using LowlandTech.TinyTools.Workflows;
 global using LowlandTech.TinyTools.Core.Entities;
 global using Microsoft.AspNetCore.Authorization;
 global using Microsoft.AspNetCore.Authorization.Policy;

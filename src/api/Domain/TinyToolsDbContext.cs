@@ -20,6 +20,10 @@ public sealed class TinyToolsDbContext(DbContextOptions<TinyToolsDbContext> opti
     public DbSet<TemplateFlow> TemplateFlows => Set<TemplateFlow>();
     public DbSet<TemplateStep> TemplateSteps => Set<TemplateStep>();
 
+    /// <summary>User-authored workflow definitions. Data only: the host never executes them.</summary>
+    public DbSet<Workflow> Workflows => Set<Workflow>();
+    public DbSet<WorkflowVersion> WorkflowVersions => Set<WorkflowVersion>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -43,6 +47,13 @@ public sealed class TinyToolsDbContext(DbContextOptions<TinyToolsDbContext> opti
             .HasMany(group => group.Labels)
             .WithOne(label => label.Group)
             .HasForeignKey(label => label.GroupId);
+
+        // A workflow owns its versions the same way a template does, so history is a list rather than a
+        // mutation: there is no route that updates a version.
+        modelBuilder.Entity<Workflow>()
+            .HasMany(workflow => workflow.Versions)
+            .WithOne(version => version.Workflow)
+            .HasForeignKey(version => version.WorkflowId);
 
         modelBuilder.Entity<TemplatePackage>()
             .HasMany(package => package.Imports)

@@ -19,6 +19,7 @@ builder.Services.AddDbContext<TinyToolsDbContext>(options =>
 
 builder.Services.AddSingleton<ITemplateExecutor, TemplateExecutor>();
 builder.Services.AddScoped<ITemplateLibrary, TemplateService>();
+builder.Services.AddScoped<WorkflowService>();
 builder.Services.AddApiKeyPolicy();
 builder.Services.AddSingleton<CallerProvenanceLog>();
 builder.Services.AddSingleton<EnforcementObservationLog>();
@@ -58,6 +59,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapTemplateEndpoints();
+app.MapWorkflowEndpoints();
 
 // The standalone development host and the composed package use the same
 // provider-aware migration history on the selected connection.

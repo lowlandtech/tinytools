@@ -281,6 +281,54 @@ namespace LowlandTech.TinyTools.Api.Domain.Migrations
                     b.ToTable("TinyTools_TemplateVersions", "tinytools");
                 });
 
+            modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.Workflow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TinyTools_Workflows", "tinytools");
+                });
+
+            modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.WorkflowVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("WorkflowId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkflowId");
+
+                    b.ToTable("TinyTools_WorkflowVersions", "tinytools");
+                });
+
             modelBuilder.Entity("TemplateTemplateLabel", b =>
                 {
                     b.Property<Guid>("LabelsId")
@@ -361,6 +409,17 @@ namespace LowlandTech.TinyTools.Api.Domain.Migrations
                     b.Navigation("Template");
                 });
 
+            modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.WorkflowVersion", b =>
+                {
+                    b.HasOne("LowlandTech.TinyTools.Core.Entities.Workflow", "Workflow")
+                        .WithMany("Versions")
+                        .HasForeignKey("WorkflowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Workflow");
+                });
+
             modelBuilder.Entity("TemplateTemplateLabel", b =>
                 {
                     b.HasOne("LowlandTech.TinyTools.Core.Entities.TemplateLabel", null)
@@ -414,6 +473,11 @@ namespace LowlandTech.TinyTools.Api.Domain.Migrations
             modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.TemplatePackage", b =>
                 {
                     b.Navigation("Imports");
+                });
+
+            modelBuilder.Entity("LowlandTech.TinyTools.Core.Entities.Workflow", b =>
+                {
+                    b.Navigation("Versions");
                 });
 #pragma warning restore 612, 618
         }
