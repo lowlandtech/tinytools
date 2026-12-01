@@ -26,6 +26,10 @@ builder.Services.AddScoped<TemplateSessionStore>();
 // the two pages cannot fight over shared state.
 builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Templates.Workspace.TemplatesWorkspaceStore>();
 builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Templates.Workspace.TemplatesWorkspaceStore.Effects>();
+// Workflow authoring has its own store and data path: one store per surface, so the two cannot fight over state.
+builder.Services.AddScoped<IWorkflowLibrary, HttpWorkflowLibrary>();
+builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Workflows.WorkflowStore>();
+builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Workflows.WorkflowStore.Effects>();
 // The package page resolves the seam; the host maps it onto its own store so both names share one instance.
 builder.Services.AddScoped<LowlandTech.TinyTools.Frontend.Features.Templates.ITemplateStore>(services => services.GetRequiredService<TemplateSessionStore>());
 

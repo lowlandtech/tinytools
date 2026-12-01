@@ -14,6 +14,7 @@
 @inject ITemplateStore VersionStore
 @inject TemplateEffects VersionEffects
 @inject IJSRuntime JS
+@inject LowlandTech.TinyTools.Frontend.Features.Workflows.WorkflowStore Workflows
 
 @*
     The templates workspace, laid out as the DSH workitems manager is: a fixed command bar, a paged
@@ -216,7 +217,14 @@
 
                 <div class="wi-editor-shell" data-slot="editor-shell">
                     <main class="wi-editor-main" data-slot="editor-main">
-                        @if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
+                        @if (Workflows.State.Selected is { } openWorkflow && openWorkflow.Id == selected.Id)
+                        {
+                            @* A workflow's version is an ordered step list, so the tabs give way to it entirely. *@
+                            <section class="wi-version-editor" data-slot="version-editor" data-workflow-id="@openWorkflow.Id">
+                                <WorkflowStepEditor />
+                            </section>
+                        }
+                        else if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
                         {
                             <section class="wi-version-editor" data-slot="version-editor" data-version-id="@currentVersion.Id">
                                 <div class="wi-tabs" role="tablist" aria-label="Version editor">
