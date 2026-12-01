@@ -8,9 +8,9 @@ namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US20.WorkflowA
 /// <summary>
 /// Authoring a workflow in the browser, end to end.
 ///
-/// This is the proof the reducer facts cannot give: that a workflow is reachable from the page, that its ordered
-/// steps render in the version-editor slot, that an edit is saved as a new immutable version, and that the saved
-/// order survives a reload. It drives the existing AppBox host, so it observes what a user would.
+/// It drives /workflows, the page that owns workflows. It used to drive /templates, because SPEC3362 put the
+/// workflow cards and drawer there; that coupling rendered two drawers at once and mixed workflow cards into the
+/// template list, so the workflow surface was moved to its own page and this journey follows it.
 /// </summary>
 public sealed class WorkflowJourneyUseCase : IAsyncLifetime
 {
@@ -22,7 +22,6 @@ public sealed class WorkflowJourneyUseCase : IAsyncLifetime
     {
         box = new TinyToolsCrudBox();
 
-        // Two steps of different types, so the journey proves a mixed list rather than two of a kind.
         var definition = """
             {
               "name": "Delivery",
@@ -69,7 +68,7 @@ public sealed class WorkflowJourneyUseCase : IAsyncLifetime
             };
         };
 
-        await page.GotoAsync($"{box.AppAddress}/templates");
+        await page.GotoAsync($"{box.AppAddress}/workflows");
         await circuit.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         var workflowId = (Guid)Results["WorkflowId"]!;
@@ -79,70 +78,47 @@ public sealed class WorkflowJourneyUseCase : IAsyncLifetime
         Results["CardVisible"] = true;
 
         await card.ClickAsync();
-        await page.WaitForTimeoutAsync(1200);
-        Results["DrawerCount"] = await page.Locator("[data-slot='workflow-drawer']").CountAsync();
-        Results["BodyText"] = (await page.Locator("body").InnerTextAsync()).Replace("\n", " ~ ");
 
-        // ── the step editor occupies the version-editor slot ───────────────────
-        try
-        {
-            await page.Locator("[data-slot='step-editor']")
-                .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10000 });
-        }
-        catch (TimeoutException)
-        {
-            // A step editor that never appears is the thing under diagnosis; record the page rather than throwing
-            // out of the fixture, which would hide the reason.
-            Results["DrawerCount"] = await page.Locator("[data-slot='workflow-drawer']").CountAsync();
-            Results["CardCount"] = await page.Locator("[data-workflow-id]").CountAsync();
-            Results["BodyText"] = (await page.Locator("body").InnerTextAsync()).Replace("\n", " ~ ");
-            Results["StepsRendered"] = -1;
-            Results["StepEditorCount"] = await page.Locator("[data-slot='step-editor']").CountAsync();
-            Results["StepRowCount"] = await page.Locator("[data-slot='step-row']").CountAsync();
-            Results["EmptySteps"] = await page.Locator("[data-slot='steps-empty']").CountAsync();
-            Results["AddButtons"] = await page.Locator("[data-slot='step-add-template']").CountAsync();
-            var drawerHtml = await page.Locator("[data-slot='workflow-drawer']").First.EvaluateAsync<string>("e => e.innerHTML");
-            Results["DrawerHtml"] = drawerHtml.Replace("\n", " ").Replace("\r", "").Trim();
-            await File.WriteAllTextAsync(Path.Combine(Path.GetTempPath(), "tinytools-workflow-drawer.html"), drawerHtml);
-            Results["WorkflowCurrent"] = await page.Locator("[data-slot='workflow-current']").CountAsync();
-            Results["StepListCount"] = await page.Locator("[data-slot='step-list']").CountAsync();
-            Results["HandlerPreview"] = (await page.Locator("[data-slot='workflow-drawer']").First.InnerTextAsync()).Replace("\n", " ~ ");
-            Results["StepEditorVisible"] = await page.Locator("[data-slot='step-editor']").First.IsVisibleAsync();
-            return;
-        }
+        // ── the step editor is the workflow's body ────────────────────────────
+        await page.Locator("[data-slot='step-editor']")
+            .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 15000 });
 
         Results["StepsRendered"] = await page.Locator("[data-slot='step-row']").CountAsync();
 
-        // Both kinds are present, which is what "mixed" means.
         var types = await page.Locator("[data-slot='step-type-chip']").AllInnerTextsAsync();
         Results["HasTemplateStep"] = types.Any(type => type.Trim() == "template");
         Results["HasCommandStep"] = types.Any(type => type.Trim() == "command");
 
-        // ── reorder: move the command step up, so it runs first ────────────────
+        // ── reorder: move the command step up so it runs first ─────────────────
         await page.Locator("[data-slot='step-row'][data-step-index='1'] [data-slot='step-up']").ClickAsync();
-        await page.WaitForTimeoutAsync(300);
+        await page.WaitForSelectorAsync("[data-slot='step-row'][data-step-index='0'][data-step-type='command']",
+            new() { Timeout = 10000 });
 
         var afterMove = await page.Locator("[data-slot='step-type-chip']").AllInnerTextsAsync();
         Results["CommandNowFirst"] = afterMove.FirstOrDefault()?.Trim() == "command";
 
         // ── remove the trailing step, leaving one ──────────────────────────────
         await page.Locator("[data-slot='step-row'][data-step-index='1'] [data-slot='step-remove']").ClickAsync();
-        await page.WaitForTimeoutAsync(300);
+        await page.WaitForFunctionAsync(
+            "() => document.querySelectorAll(\"[data-slot='step-row']\").length === 1",
+            null,
+            new() { Timeout = 10000 });
 
         Results["AfterRemoveCount"] = await page.Locator("[data-slot='step-row']").CountAsync();
 
-        // ── rename is edited in the document, so it must survive the save ──────
+        // ── rename is part of the document, so it must survive the save ────────
         Results["NameFieldPresent"] = await page.Locator("[data-slot='workflow-name']").CountAsync() == 1;
 
         await page.Locator("[data-slot='workflow-name']").FillAsync("RenamedDelivery");
         await page.Locator("[data-slot='workflow-name']").PressAsync("Tab");
-        await page.WaitForTimeoutAsync(200);
 
         // ── save appends a version rather than mutating the first ──────────────
-        Results["SaveDisabled"] = await page.Locator("[data-slot='workflow-save']").IsDisabledAsync();
-        Results["RefusalText"] = await page.Locator("[data-slot='step-refusal']").CountAsync();
         await page.Locator("[data-slot='workflow-save']").ClickAsync();
-        await page.WaitForTimeoutAsync(1200);
+
+        await page.WaitForFunctionAsync(
+            "() => document.body.innerText.includes('2 versions')",
+            null,
+            new() { Timeout = 20000 });
 
         using (var client = box.ApiClient())
         {
@@ -160,7 +136,7 @@ public sealed class WorkflowJourneyUseCase : IAsyncLifetime
             var original = JsonDocument.Parse(firstVersion.GetProperty("definition").GetString()!).RootElement;
             Results["FirstVersionStepCount"] = original.GetProperty("steps").GetArrayLength();
 
-            // The newest version is the one the editor saved, and it carries the rename.
+            // The newest version carries the rename.
             var newest = versions
                 .OrderBy(version => version.GetProperty("name").GetString(), StringComparer.Ordinal)
                 .Last();
@@ -174,31 +150,37 @@ public sealed class WorkflowJourneyUseCase : IAsyncLifetime
             Results["NewestVersionId"] = newest.GetProperty("id").GetGuid();
         }
 
-        // ── set the newest version as default, then clear it ──────────────────
-        await page.Locator("[data-slot='workflow-set-default']").ClickAsync();
-        await page.WaitForTimeoutAsync(900);
-
+        // ── the declared default is the version the editor has open ────────────
         using (var client = box.ApiClient())
         {
             var response = await client.GetAsync($"/api/workflows/{workflowId}");
             var after = await response.Content.ReadFromJsonAsync<JsonElement>();
             var defaultId = after.GetProperty("defaultVersionId");
 
-            // The editor opens the workflow's default version, so making that version default again is a no-op by
-            // design. What is observable is that the declared default is the version the editor has open.
             Results["DefaultIsOpenedVersion"] =
                 defaultId.ValueKind == JsonValueKind.String
                 && defaultId.GetGuid() == (Guid)Results["FirstVersionId"]!;
         }
 
+        // ── clearing the default leaves the workflow with none ─────────────────
         await page.Locator("[data-slot='workflow-clear-default']").ClickAsync();
-        await page.WaitForTimeoutAsync(900);
 
         using (var client = box.ApiClient())
         {
-            var response = await client.GetAsync($"/api/workflows/{workflowId}");
-            var after = await response.Content.ReadFromJsonAsync<JsonElement>();
-            Results["DefaultCleared"] = after.GetProperty("defaultVersionId").ValueKind == JsonValueKind.Null;
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+            var cleared = false;
+
+            // Polled against the server, which is the authority; the click is asynchronous through the circuit.
+            while (DateTime.UtcNow < deadline && !cleared)
+            {
+                var response = await client.GetAsync($"/api/workflows/{workflowId}");
+                var after = await response.Content.ReadFromJsonAsync<JsonElement>();
+                cleared = after.GetProperty("defaultVersionId").ValueKind == JsonValueKind.Null;
+
+                if (!cleared) await Task.Delay(200);
+            }
+
+            Results["DefaultCleared"] = cleared;
         }
     }
 

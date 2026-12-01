@@ -14,8 +14,6 @@
 @inject ITemplateStore VersionStore
 @inject TemplateEffects VersionEffects
 @inject IJSRuntime JS
-@inject LowlandTech.TinyTools.Frontend.Features.Workflows.WorkflowStore Workflows
-@inject LowlandTech.TinyTools.Frontend.Features.Workflows.WorkflowStore.Effects WorkflowEffects
 
 @*
     The templates workspace, laid out as the DSH workitems manager is: a fixed command bar, a paged
@@ -104,28 +102,7 @@
                     <p class="wi-error" role="alert" data-slot="error">@Store.State.Error</p>
                 }
 
-                @* Workflows first, in the same list: they are authored here, so they are found here. *@
-                @foreach (var workflow in Workflows.State.Workflows)
-                {
-                    <div class="wi-card" data-clickable="true"
-                         data-selected="@(Workflows.State.SelectedId == workflow.Id ? "true" : "false")"
-                         data-slot="workflow-card"
-                         data-workflow-id="@workflow.Id"
-                         @onclick="() => OpenWorkflowAsync(workflow)">
-                        <div class="wi-card-top">
-                            <span class="wi-id">@ShortId(workflow.Id)</span>
-                            <span class="wi-chip" data-slot="workflow-chip">
-                                <span class="wi-dot" style="background:#6d5cff"></span>
-                                Workflow
-                            </span>
-                            <span style="flex:1"></span>
-                            <span class="wi-weight" data-slot="workflow-versions">@workflow.Versions.Count versions</span>
-                        </div>
-                        <div class="wi-card-title">@workflow.Name</div>
-                    </div>
-                }
-
-                @if (Store.State.Page.Count == 0 && Workflows.State.Workflows.Count == 0)
+                @if (Store.State.Page.Count == 0)
                 {
                     <div class="wi-empty" data-slot="empty">
                         <p>No templates yet.</p>
@@ -189,37 +166,6 @@
              @onkeydown="OnSplitterKeyDown" @ref="_splitter"></div>
 
         @* ── right drawer ───────────────────────────────────────────────── *@
-        @* A workflow opens in the same drawer surface, with its own head and the step editor as its body. *@
-        @if (Workflows.State.Selected is { } drawerWorkflow)
-        {
-            <aside class="wi-drawer" data-slot="workflow-drawer">
-                <div class="wi-drawer-head">
-                    <strong class="wi-editor-title" data-slot="workflow-current">@drawerWorkflow.Name</strong>
-                    <div class="wi-drawer-head-actions" data-slot="workflow-actions">
-                        @* The default is which version a CLI run resolves, so it sits with the workflow's identity. *@
-                        @if (Workflows.State.CurrentVersionId is { } currentVersionId)
-                        {
-                            <button type="button" class="wi-btn" data-slot="workflow-set-default"
-                                    @onclick="() => SetWorkflowDefaultAsync(drawerWorkflow, currentVersionId)">Make default</button>
-                        }
-                        <button type="button" class="wi-btn" data-slot="workflow-clear-default"
-                                @onclick="() => ClearWorkflowDefaultAsync(drawerWorkflow)">Clear default</button>
-                        <button type="button" class="wi-btn" data-variant="primary" data-slot="workflow-save"
-                                disabled="@(!Workflows.State.CanSave)"
-                                @onclick="() => SaveWorkflowAsync()">Save</button>
-                        <button class="wi-btn" data-variant="ghost" data-slot="workflow-close"
-                                @onclick="() => Workflows.Dispatch(new WorkflowSelected(null))">×</button>
-                    </div>
-                </div>
-
-                <div class="wi-editor-shell" data-slot="editor-shell">
-                    <main class="wi-editor-main" data-slot="editor-main">
-                        <WorkflowStepEditor Steps="@Workflows.State.Steps" />
-                    </main>
-                </div>
-            </aside>
-        }
-
         @if (Store.State.Selected is { } selected)
         {
             var storedVersion = VersionStore.State.CurrentVersion;
@@ -270,14 +216,7 @@
 
                 <div class="wi-editor-shell" data-slot="editor-shell">
                     <main class="wi-editor-main" data-slot="editor-main">
-                        @if (Workflows.State.Selected is { } openWorkflow && openWorkflow.Id == selected.Id)
-                        {
-                            @* A workflow's version is an ordered step list, so the tabs give way to it entirely. *@
-                            <section class="wi-version-editor" data-slot="version-editor" data-workflow-id="@openWorkflow.Id">
-                        <WorkflowStepEditor Steps="@Workflows.State.Steps" />
-                            </section>
-                        }
-                        else if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
+                        @if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
                         {
                             <section class="wi-version-editor" data-slot="version-editor" data-version-id="@currentVersion.Id">
                                 <div class="wi-tabs" role="tablist" aria-label="Version editor">
@@ -529,7 +468,6 @@
     {
         Store.Changed += OnStoreChanged;
         VersionStore.Changed += OnStoreChanged;
-        Workflows.Changed += OnStoreChanged;
 
         // The catalogue is remote. A failure is shown as state rather than thrown out of the render,
         // which is what turned an unreachable API into a 500 on this page while the labels screen
@@ -540,8 +478,6 @@
             BuildCatalogue();
             VersionEffects.LoadCached(VersionStore, Store.State.Templates);
 
-            // Workflows load alongside templates: one list, one page, so authoring is reachable rather than hidden.
-            await WorkflowEffects.LoadAsync(Workflows);
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
@@ -685,39 +621,6 @@
         }
 
         await SelectTemplateAsync(templateId);
-    }
-
-    /// <summary>
-    /// Opens a workflow's default version in the step editor.
-    ///
-    /// The version chosen is the declared default, because that is what the workflow says is current; the editor can
-    /// page to another once it is open.
-    /// </summary>
-    /// <summary>Saves the open workflow as a new version through its own store.</summary>
-    /// <summary>Makes the open version the workflow's default.</summary>
-    private async Task SetWorkflowDefaultAsync(Workflow workflow, Guid versionId) =>
-        await WorkflowEffects.SetDefaultVersionAsync(Workflows, workflow, versionId);
-
-    /// <summary>Removes the default marker from the workflow.</summary>
-    private async Task ClearWorkflowDefaultAsync(Workflow workflow) =>
-        await WorkflowEffects.ClearDefaultVersionAsync(Workflows, workflow);
-
-    private async Task SaveWorkflowAsync() => await WorkflowEffects.SaveAsync(Workflows);
-
-    private async Task OpenWorkflowAsync(Workflow workflow)
-    {
-        ArgumentNullException.ThrowIfNull(workflow);
-
-        var versionId = workflow.Versions.FirstOrDefault(version => version.IsActive)?.Id
-            ?? workflow.Versions.FirstOrDefault()?.Id;
-
-        if (versionId is not { } id)
-        {
-            Workflows.Dispatch(new WorkflowFailed("This workflow has no versions to open."));
-            return;
-        }
-
-        await WorkflowEffects.OpenAsync(Workflows, workflow, id);
     }
 
     private async Task SelectTemplateAsync(Guid templateId)
