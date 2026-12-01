@@ -43,7 +43,7 @@ public record TemplatesWorkspaceState
     public bool HasSearchWithoutResults => !string.IsNullOrWhiteSpace(Search) && Filtered.Count == 0;
 
     /// <summary>The command shown as active while an unmatched query is ready to become a template.</summary>
-    public string ActiveCommand => HasSearchWithoutResults ? "New template" : SearchScope;
+    public string ActiveCommand => SelectedTemplateId is not null ? "New version" : HasSearchWithoutResults ? "New template" : SearchScope;
 
     // ── split and drawer ────────────────────────────────────────────────────
     /// <summary>The list width as a percentage, so the splitter has something to move.</summary>

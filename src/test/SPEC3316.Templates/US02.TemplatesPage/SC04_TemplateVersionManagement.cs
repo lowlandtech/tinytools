@@ -22,14 +22,10 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
     private async Task GivenAsync()
     {
         var template = new Template { Id = Guid.NewGuid(), Name = "Versioned template", IsActive = true };
-        for (var index = 1; index <= 10; index++)
-            template.Versions.Add(new TemplateVersion { Id = Guid.NewGuid(), TemplateId = template.Id, Name = $"v{index}", IsActive = index == 1, Content = $"class ${{Context.Model.Name}} // v{index}", Json = $$"""{"Name":"Order{{index}}"}""", Text = $"class Order{index}" });
-        using var response = await useCase.Box.ApiClient().PostAsJsonAsync("/api/templates", template);
-        response.EnsureSuccessStatusCode();
+        for (var index = 1; index <= 10; index++) template.Versions.Add(new TemplateVersion { Id = Guid.NewGuid(), TemplateId = template.Id, Name = $"v{index}", IsActive = index == 1, Content = $"class ${{Context.Model.Name}} // v{index}", Json = $$"""{"Name":"Order{{index}}"}""", Text = $"class Order{index}" });
+        using var response = await useCase.Box.ApiClient().PostAsJsonAsync("/api/templates", template); response.EnsureSuccessStatusCode();
         useCase.TemplateId = template.Id;
-        await useCase.Page.GotoAsync($"{useCase.AppAddress}/templates");
-        await useCase.CircuitConnected.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await Task.Delay(250);
+        await useCase.Page.GotoAsync($"{useCase.AppAddress}/templates"); await useCase.CircuitConnected.Task.WaitAsync(TimeSpan.FromSeconds(10)); await Task.Delay(250);
         await useCase.Page.Locator($"[data-template-id='{template.Id}']").WaitForAsync(new() { State = Microsoft.Playwright.WaitForSelectorState.Visible });
     }
 
@@ -39,34 +35,32 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
         var page = useCase.Page;
         await page.Locator($"[data-template-id='{useCase.TemplateId}'] [data-slot='edit']").ClickAsync();
         await page.Locator("[data-slot='version-pager']").WaitForAsync(new() { Timeout = 5000 });
-        var firstPage = await page.Locator("[data-slot='version-pager-text']").InnerTextAsync();
-        await page.Locator("[data-slot='version-next']").ClickAsync(); await useCase.WaitForPageAsync("2 / 2");
-        var secondPage = await page.Locator("[data-slot='version-pager-text']").InnerTextAsync();
-        var names = await page.Locator("[data-version-name]").EvaluateAllAsync<string[]>("items => items.map(item => item.getAttribute('data-version-name'))");
-        await page.Locator("[data-version-name='v10']").ClickAsync();
+        useCase.Results["CommandbarVersionMode"] = await page.Locator("[data-slot='scope']").InnerTextAsync() == "New version" && await page.Locator("[data-slot='new-version']").CountAsync() == 1 && await page.Locator("[data-slot='version-create']").CountAsync() == 0 && await page.Locator("[data-slot='search']").GetAttributeAsync("readonly") is not null && await page.Locator("[data-slot='search']").GetAttributeAsync("placeholder") == "Press Enter or click New version";
+        useCase.Results["VersionPagerAtDrawerBottom"] = await page.Locator("[data-slot='version-pager']").EvaluateAsync<bool>("pager => Math.abs(pager.getBoundingClientRect().bottom - pager.closest('[data-slot=drawer]').getBoundingClientRect().bottom) <= 2"); useCase.Results["VersionRowsHidden"] = await page.Locator("[data-slot='version-row']").CountAsync() == 0; var firstVersionName = await page.Locator("[data-slot='version-current']").GetAttributeAsync("data-version-name");
+        var previousButton = page.Locator("[data-slot='version-previous']"); var nextButton = page.Locator("[data-slot='version-next']");
+        var firstPreviousDisabled = await previousButton.IsDisabledAsync(); var firstNextDisabled = await nextButton.IsDisabledAsync(); var firstDisabledOpacity = await previousButton.EvaluateAsync<double>("button => Number.parseFloat(getComputedStyle(button).opacity)");
+        var firstPage = await page.Locator("[data-slot='version-pager-text']").InnerTextAsync(); await nextButton.ClickAsync(); await useCase.WaitForPageAsync("2 / 10");
+        var secondVersionName = await page.Locator("[data-slot='version-current']").GetAttributeAsync("data-version-name"); var secondPage = await page.Locator("[data-slot='version-pager-text']").InnerTextAsync();
+        for (var pageIndex = 3; pageIndex <= 10; pageIndex++) { await nextButton.ClickAsync(); await useCase.WaitForPageAsync($"{pageIndex} / 10"); }
+        var lastPreviousDisabled = await previousButton.IsDisabledAsync(); var lastNextDisabled = await nextButton.IsDisabledAsync(); var lastDisabledOpacity = await nextButton.EvaluateAsync<double>("button => Number.parseFloat(getComputedStyle(button).opacity)");
+        var lastPage = await page.Locator("[data-slot='version-pager-text']").InnerTextAsync(); var lastVersionName = await page.Locator("[data-slot='version-current']").GetAttributeAsync("data-version-name");
         var defaultSwitch = page.Locator("[data-slot='version-default']");
         await defaultSwitch.ClickAsync(); await useCase.WaitForDefaultAsync(true);
-        var versions = (await useCase.Box.ReadAllAsync()).Single(template => template.Id == useCase.TemplateId).Versions;
-        useCase.Results["DefaultWhenEnabled"] = $"{versions.Single(version => version.IsActive).Name},{(await defaultSwitch.IsCheckedAsync()).ToString().ToLowerInvariant()}";
+        var versions = (await useCase.Box.ReadAllAsync()).Single(template => template.Id == useCase.TemplateId).Versions; useCase.Results["DefaultWhenEnabled"] = $"{versions.Single(version => version.IsActive).Name},{(await defaultSwitch.IsCheckedAsync()).ToString().ToLowerInvariant()}";
         useCase.Results["EnabledDefaultCount"] = versions.Count(version => version.IsActive);
         await defaultSwitch.ClickAsync(); await useCase.WaitForDefaultAsync(false);
         useCase.Results["ClearedDefaultCount"] = (await useCase.Box.ReadAllAsync()).Single(template => template.Id == useCase.TemplateId).Versions.Count(version => version.IsActive);
-        await page.Locator("[data-slot='version-previous']").ClickAsync(); await useCase.WaitForPageAsync("1 / 2");
+        await previousButton.ClickAsync(); await useCase.WaitForPageAsync("9 / 10");
         var returned = await page.Locator("[data-slot='version-pager-text']").InnerTextAsync();
-        await page.Locator("[data-slot='version-next']").ClickAsync(); await useCase.WaitForPageAsync("2 / 2");
-        await page.Locator("[data-version-name='v10']").ClickAsync();
-        await page.Locator("[data-slot='version-create']").ClickAsync();
-        await page.Locator("[data-version-name='v11']").WaitForAsync(new() { State = Microsoft.Playwright.WaitForSelectorState.Visible });
-        var created = (await useCase.Box.ReadAllAsync()).Single(template => template.Id == useCase.TemplateId).Versions.Single(version => version.Name == "v11");
-        useCase.Results["NewName"] = created.Name;
-        useCase.Results["NewIsDefault"] = created.IsActive;
-        var content = await page.Locator("[data-slot='version-content']").InputValueAsync();
-        await page.Locator("[data-slot='editor-tab-text']").ClickAsync();
-        var text = await page.Locator("[data-slot='version-text']").InputValueAsync();
-        await page.Locator("[data-slot='editor-tab-data']").ClickAsync();
-        var data = await page.Locator("[data-slot='version-data']").InputValueAsync();
+        await nextButton.ClickAsync(); await useCase.WaitForPageAsync("10 / 10");
+        await page.Locator("[data-slot='search']").PressAsync("Enter");
+        await page.Locator("[data-slot='version-current'][data-version-name='v11']").WaitForAsync(new() { State = Microsoft.Playwright.WaitForSelectorState.Visible });
+        var created = (await useCase.Box.ReadAllAsync()).Single(template => template.Id == useCase.TemplateId).Versions.Single(version => version.Name == "v11"); useCase.Results["NewName"] = created.Name; useCase.Results["NewIsDefault"] = created.IsActive;
+        var content = await page.Locator("[data-slot='version-content']").InputValueAsync(); await page.Locator("[data-slot='editor-tab-text']").ClickAsync(); var text = await page.Locator("[data-slot='version-text']").InputValueAsync(); await page.Locator("[data-slot='editor-tab-data']").ClickAsync(); var data = await page.Locator("[data-slot='version-data']").InputValueAsync();
         useCase.Results["CreatedEditorMatchesSource"] = content == created.Content && text == created.Text && data == created.Json;
-        useCase.Results["VersionPageNavigationWorked"] = firstPage.Contains("1 / 2", StringComparison.Ordinal) && secondPage.Contains("2 / 2", StringComparison.Ordinal) && names.SequenceEqual(["v10"]) && returned.Contains("1 / 2", StringComparison.Ordinal);
+        useCase.Results["VersionPageNavigationWorked"] = firstPage.Contains("1 / 10", StringComparison.Ordinal) && secondPage.Contains("2 / 10", StringComparison.Ordinal) && lastPage.Contains("10 / 10", StringComparison.Ordinal) && returned.Contains("9 / 10", StringComparison.Ordinal) && firstVersionName == "v1" && secondVersionName == "v2" && lastVersionName == "v10" && firstPreviousDisabled && !firstNextDisabled && !lastPreviousDisabled && lastNextDisabled && firstDisabledOpacity < 1 && lastDisabledOpacity < 1 && (bool)useCase.Results["VersionRowsHidden"]! && (bool)useCase.Results["VersionPagerAtDrawerBottom"]!;
+        await page.Locator("[data-slot='close']").ClickAsync(); await page.Locator("[data-slot='scope']").GetByText("Search", new() { Exact = true }).WaitForAsync();
+        useCase.Results["CommandbarJourneyWorked"] = (bool)useCase.Results["CommandbarVersionMode"]! && await page.Locator("[data-slot='new-template']").CountAsync() == 1 && await page.Locator("[data-slot='search']").GetAttributeAsync("readonly") is null;
     }
 
     [Then("Result.NewName should be \"v11\"")]
@@ -96,5 +90,9 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
     [Then("Result.ClearedDefaultCount should be 0")]
     [Trait("UAC", "07"), Fact]
     public void UAC07_ClearsTheCurrentDefault() => ((int)useCase.Results["ClearedDefaultCount"]!).Should().Be(0);
+
+    [Then("Result.CommandbarJourneyWorked should be true")]
+    [Trait("UAC", "09"), Fact]
+    public void UAC09_UsesTheSelectedTemplateCommand() => useCase.Results["CommandbarJourneyWorked"].Should().Be(true);
 }
 #endif

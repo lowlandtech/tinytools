@@ -40,8 +40,9 @@
                             </button>
                             <input class="wi-input wi-cmd-input"
                                    data-slot="search"
-                                   placeholder="Search id, title or label"
-                                   value="@Store.State.Search"
+                                   placeholder="@(Store.State.Selected is null ? "Search id, title or label" : "Press Enter or click New version")"
+                                   value="@(Store.State.Selected is null ? Store.State.Search : string.Empty)"
+                                   readonly="@(Store.State.Selected is not null)"
                                    @oninput="OnSearch"
                                    @onkeydown="OnSearchKeyDown" />
                         </div>
@@ -65,8 +66,16 @@
                         }
                     </div>
 
-                    <button class="wi-btn" data-variant="primary" data-slot="new-template"
-                            @onclick="() => Store.Dispatch(new WorkspaceCreateOpened(true))">New template</button>
+                    @if (Store.State.Selected is not null)
+                    {
+                        <button class="wi-btn" data-variant="primary" data-slot="new-version"
+                                @onclick="CreateVersionAsync">New version</button>
+                    }
+                    else
+                    {
+                        <button class="wi-btn" data-variant="primary" data-slot="new-template"
+                                @onclick="() => Store.Dispatch(new WorkspaceCreateOpened(true))">New template</button>
+                    }
                 </div>
             </div>
 
@@ -152,37 +161,19 @@
                 <div class="wi-pane-main">
                     <div class="wi-side-head">
                         <h3 class="wi-side-label">Versions</h3>
-                        <button type="button" class="wi-btn" data-slot="version-create"
-                                disabled="@(VersionStore.State.CurrentVersion is null || VersionStore.State.IsDirty)"
-                                @onclick="CreateVersionAsync">New version</button>
                     </div>
-                    @foreach (var version in VersionsForPage(selected))
+                    @if (VersionForPage(selected) is { } pageVersion)
                     {
-                        <button type="button" class="wi-row wi-version-row" data-slot="version-row"
-                                data-version-id="@version.Id"
-                                data-version-name="@version.Name"
-                                aria-pressed="@(VersionStore.State.CurrentVersion?.Id == version.Id)"
-                                @onclick="() => SelectVersionAsync(version)">
-                            <span>@version.Name</span>
+                        <div class="wi-version-current" data-slot="version-current" data-version-name="@pageVersion.Name">
+                            <span>@pageVersion.Name</span>
                             <span style="flex:1"></span>
-                            <span class="wi-weight">@version.Content.Length chars</span>
-                            @if (version.IsActive)
+                            <span class="wi-weight">@pageVersion.Content.Length chars</span>
+                            @if (pageVersion.IsActive)
                             {
                                 <span class="wi-version-default-badge">Default</span>
                             }
-                        </button>
+                        </div>
                     }
-                    <div class="wi-version-pager" data-slot="version-pager">
-                        <span class="wi-pager-text" data-slot="version-pager-text">@VersionPagerText(selected)</span>
-                        <span style="flex:1"></span>
-                        <button type="button" class="wi-btn" data-slot="version-previous"
-                                disabled="@(_versionPageIndex <= 0)"
-                                @onclick="() => ChangeVersionPage(selected, _versionPageIndex - 1)">Previous</button>
-                        <button type="button" class="wi-btn" data-slot="version-next"
-                                disabled="@(_versionPageIndex >= VersionPageCount(selected) - 1)"
-                                @onclick="() => ChangeVersionPage(selected, _versionPageIndex + 1)">Next</button>
-                    </div>
-
                     @if (VersionStore.State.CurrentVersion is { } currentVersion && currentVersion.TemplateId == selected.Id)
                     {
                         <section class="wi-version-editor" data-slot="version-editor" data-version-id="@currentVersion.Id">
@@ -291,6 +282,17 @@
                     <h3 class="wi-side-label">STATE</h3>
                     <p class="wi-weight" data-slot="state">@(selected.IsActive ? "Active" : "Draft")</p>
                 </div>
+
+                <div class="wi-version-pager" data-slot="version-pager">
+                    <span class="wi-pager-text" data-slot="version-pager-text">@VersionPagerText(selected)</span>
+                    <span style="flex:1"></span>
+                    <button type="button" class="wi-btn" data-slot="version-previous"
+                            disabled="@(_versionPageIndex <= 0)"
+                            @onclick="() => ChangeVersionPageAsync(selected, _versionPageIndex - 1)">Previous</button>
+                    <button type="button" class="wi-btn" data-slot="version-next"
+                            disabled="@(_versionPageIndex >= VersionPageCount(selected) - 1)"
+                            @onclick="() => ChangeVersionPageAsync(selected, _versionPageIndex + 1)">Next</button>
+                </div>
             </aside>
         }
     </div>
@@ -341,7 +343,7 @@
     private IJSObjectReference? _splitterModule;
     private DotNetObjectReference<TemplatesWorkspace>? _splitterCallback;
     private bool _splitterAttached;
-    private const int VersionPageSize = 9;
+    private const int VersionPageSize = 1;
     private int _versionPageIndex;
 
     private string SplitValue => Store.State.SplitPercent.ToString("0.##", CultureInfo.InvariantCulture);
@@ -421,7 +423,12 @@
         _versionPageIndex = 0;
         var selected = Store.State.Selected;
         var version = selected?.Versions.FirstOrDefault(item => item.IsActive) ?? selected?.Versions.FirstOrDefault();
-        if (version is not null) await SelectVersionAsync(version);
+        if (version is not null)
+        {
+            var ordered = OrderedVersions(selected!);
+            _versionPageIndex = Math.Max(0, ordered.ToList().FindIndex(item => item.Id == version.Id));
+            await SelectVersionAsync(version);
+        }
     }
 
     private async Task SelectVersionAsync(TemplateVersion version)
@@ -452,8 +459,8 @@
     private static IReadOnlyList<TemplateVersion> OrderedVersions(Template template) =>
         [.. template.Versions.OrderBy(VersionNumber).ThenBy(version => version.Name, StringComparer.Ordinal)];
 
-    private IReadOnlyList<TemplateVersion> VersionsForPage(Template template) =>
-        [.. OrderedVersions(template).Skip(_versionPageIndex * VersionPageSize).Take(VersionPageSize)];
+    private TemplateVersion? VersionForPage(Template template) =>
+        OrderedVersions(template).ElementAtOrDefault(_versionPageIndex);
 
     private int VersionPageCount(Template template) =>
         Math.Max(1, (template.Versions.Count + VersionPageSize - 1) / VersionPageSize);
@@ -461,8 +468,20 @@
     private string VersionPagerText(Template template) =>
         $"{Math.Clamp(_versionPageIndex + 1, 1, VersionPageCount(template))} / {VersionPageCount(template)} · {template.Versions.Count} versions";
 
-    private void ChangeVersionPage(Template template, int page) =>
-        _versionPageIndex = Math.Clamp(page, 0, VersionPageCount(template) - 1);
+    private async Task ChangeVersionPageAsync(Template template, int page)
+    {
+        if (VersionStore.State.IsDirty)
+        {
+            Store.Dispatch(new WorkspaceFailed("Save or validate the current version before changing versions."));
+            return;
+        }
+
+        var pageIndex = Math.Clamp(page, 0, VersionPageCount(template) - 1);
+        var version = OrderedVersions(template).ElementAtOrDefault(pageIndex);
+        if (version is null) return;
+        _versionPageIndex = pageIndex;
+        await SelectVersionAsync(version);
+    }
 
     private async Task CreateVersionAsync()
     {
@@ -562,6 +581,12 @@
     private async Task OnSearchKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
     {
         if (args.Key != "Enter") return;
+
+        if (Store.State.Selected is not null)
+        {
+            await CreateVersionAsync();
+            return;
+        }
 
         if (!Store.State.HasSearchWithoutResults)
         {
