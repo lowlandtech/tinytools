@@ -105,7 +105,7 @@ public record TemplateState
         // Validation first: it is the only state that carries a hash, so it is the strongest evidence.
         IsCurrentContentValid || CurrentVersion is { Hash.Length: > 0 }
             ? TemplateVersionState.Valid
-            : IsDirty
+            : IsEditing || IsDirty
                 ? TemplateVersionState.Editing
                 : IsSaving
                     ? TemplateVersionState.Saved
@@ -115,6 +115,15 @@ public record TemplateState
 
     /// <summary>True once the current version has been saved in this session.</summary>
     public bool IsSaving { get; init; }
+
+    /// <summary>
+    /// True while the user is editing the current version.
+    ///
+    /// Separate from <see cref="IsDirty"/> on purpose: entering edit mode changes nothing, so it must not
+    /// claim the content differs from what was saved - which would make the unsaved-changes guard refuse every
+    /// template switch for a version the user has not touched.
+    /// </summary>
+    public bool IsEditing { get; init; }
 
     public bool IsDirty { get; init; }
     public bool SuppressDirty { get; init; }

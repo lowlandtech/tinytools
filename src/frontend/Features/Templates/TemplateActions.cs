@@ -43,6 +43,15 @@ public record TemplateVersionCreated(TemplateVersion Version);
 
 // ── Dirty Tracking ──
 public record TemplateMarkDirty(bool IsDirty = true);
+
+/// <summary>
+/// The user entered edit mode. Distinct from <see cref="TemplateMarkDirty"/>: entering edit mode changes
+/// no content, so it must not claim the content differs from what was saved.
+/// </summary>
+public record TemplateEnterEditing;
+
+/// <summary>The user left edit mode without saving.</summary>
+public record TemplateExitEditing;
 public record TemplateDirtyCancel;
 public record TemplateDirtySaveCompleted;
 public record TemplateDirtyDiscardCompleted(string NodeKey, string Label, string NodeType, Guid EntityId);

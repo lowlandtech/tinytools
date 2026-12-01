@@ -592,6 +592,9 @@
             return;
         }
 
+        // Edit mode belongs to the version it was entered on, so opening another version leaves it.
+        if (VersionStore.State.IsEditing) VersionStore.Dispatch(new TemplateExitEditing());
+
         await VersionEffects.SelectNodeAsync(VersionStore,
             new TemplateSelectNode($"version:{version.Id}", version.Name, "version", version.Id));
         var index = VersionStore.State.Versions.ToList().FindIndex(item => item.Id == version.Id);
@@ -636,13 +639,14 @@
     }
 
     /// <summary>
-    /// Edit marks the version as being edited, which is what reveals Cancel and Save.
+    /// Edit enters edit mode, which is what reveals Cancel and Save.
     ///
-    /// The content is left as it is: the user asked to edit, not to change anything yet.
+    /// It does not mark the content dirty: entering a mode changes nothing, and claiming otherwise made the
+    /// unsaved-changes guard refuse every template switch for a version the user had not touched.
     /// </summary>
     private async Task BeginVersionEditAsync()
     {
-        VersionStore.Dispatch(new TemplateMarkDirty());
+        VersionStore.Dispatch(new TemplateEnterEditing());
         await Task.CompletedTask;
     }
 
@@ -652,10 +656,11 @@
     /// </summary>
     private async Task CancelVersionEditAsync()
     {
-        if (VersionStore.State.CurrentVersion is { } version)
-            VersionStore.Dispatch(new TemplateMarkDirty(false));
+        VersionStore.Dispatch(new TemplateExitEditing());
 
-        await Task.CompletedTask;
+        // Re-read the stored version so an abandoned edit cannot be mistaken for a saved one.
+        if (VersionStore.State.CurrentVersion is { } version)
+            await SelectVersionAsync(version);
     }
 
     private async Task CreateVersionAsync()

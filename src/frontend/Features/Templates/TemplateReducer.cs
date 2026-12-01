@@ -122,6 +122,10 @@ public static class TemplateReducer
         TemplateMarkDirty a when state.SuppressDirty => state,
         TemplateMarkDirty a => state with { IsDirty = a.IsDirty },
 
+        TemplateEnterEditing => state with { IsEditing = true },
+
+        TemplateExitEditing => state with { IsEditing = false, IsDirty = false },
+
         TemplateDirtyCancel => state with
         {
             PendingNodeKey = null,
