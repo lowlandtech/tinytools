@@ -86,8 +86,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # macOS is deliberately not a target. Nothing in this lane builds, packages or runs on a Mac: the product is
+      # a Blazor app hosted on Linux or Windows plus a cross-platform CLI. Keeping macOS in the matrix spent a runner
+      # on every push and repeatedly hit its time limit, which reported a red run for a reason unrelated to the code.
+      # Re-add it here if the lane ever ships a Mac target.
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
 
     steps:
     - name: Checkout code
