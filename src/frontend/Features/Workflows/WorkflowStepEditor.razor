@@ -14,6 +14,13 @@
     about which step runs first.
 *@
 <div class="wi-step-editor" data-slot="step-editor">
+    @* The name is part of the document, so it is edited here rather than in a dialog somewhere else. *@
+    <label class="wi-field">
+        <span class="wi-side-label">Workflow name</span>
+        <input class="wi-input" data-slot="workflow-name" value="@Store.State.Name"
+               @onchange="args => Store.Dispatch(new WorkflowRenamed(args.Value?.ToString() ?? string.Empty))" />
+    </label>
+
     <div class="wi-step-list" data-slot="step-list">
         @if (Steps.Count == 0)
         {

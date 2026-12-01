@@ -196,6 +196,14 @@
                 <div class="wi-drawer-head">
                     <strong class="wi-editor-title" data-slot="workflow-current">@drawerWorkflow.Name</strong>
                     <div class="wi-drawer-head-actions" data-slot="workflow-actions">
+                        @* The default is which version a CLI run resolves, so it sits with the workflow's identity. *@
+                        @if (Workflows.State.CurrentVersionId is { } currentVersionId)
+                        {
+                            <button type="button" class="wi-btn" data-slot="workflow-set-default"
+                                    @onclick="() => SetWorkflowDefaultAsync(drawerWorkflow, currentVersionId)">Make default</button>
+                        }
+                        <button type="button" class="wi-btn" data-slot="workflow-clear-default"
+                                @onclick="() => ClearWorkflowDefaultAsync(drawerWorkflow)">Clear default</button>
                         <button type="button" class="wi-btn" data-variant="primary" data-slot="workflow-save"
                                 disabled="@(!Workflows.State.CanSave)"
                                 @onclick="() => SaveWorkflowAsync()">Save</button>
@@ -664,6 +672,14 @@
     /// page to another once it is open.
     /// </summary>
     /// <summary>Saves the open workflow as a new version through its own store.</summary>
+    /// <summary>Makes the open version the workflow's default.</summary>
+    private async Task SetWorkflowDefaultAsync(Workflow workflow, Guid versionId) =>
+        await WorkflowEffects.SetDefaultVersionAsync(Workflows, workflow, versionId);
+
+    /// <summary>Removes the default marker from the workflow.</summary>
+    private async Task ClearWorkflowDefaultAsync(Workflow workflow) =>
+        await WorkflowEffects.ClearDefaultVersionAsync(Workflows, workflow);
+
     private async Task SaveWorkflowAsync() => await WorkflowEffects.SaveAsync(Workflows);
 
     private async Task OpenWorkflowAsync(Workflow workflow)

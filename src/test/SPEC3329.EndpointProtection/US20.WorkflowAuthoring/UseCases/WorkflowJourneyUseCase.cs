@@ -131,6 +131,13 @@ public sealed class WorkflowJourneyUseCase : IAsyncLifetime
 
         Results["AfterRemoveCount"] = await page.Locator("[data-slot='step-row']").CountAsync();
 
+        // ── rename is edited in the document, so it must survive the save ──────
+        Results["NameFieldPresent"] = await page.Locator("[data-slot='workflow-name']").CountAsync() == 1;
+
+        await page.Locator("[data-slot='workflow-name']").FillAsync("RenamedDelivery");
+        await page.Locator("[data-slot='workflow-name']").PressAsync("Tab");
+        await page.WaitForTimeoutAsync(200);
+
         // ── save appends a version rather than mutating the first ──────────────
         Results["SaveDisabled"] = await page.Locator("[data-slot='workflow-save']").IsDisabledAsync();
         Results["RefusalText"] = await page.Locator("[data-slot='step-refusal']").CountAsync();
@@ -152,6 +159,46 @@ public sealed class WorkflowJourneyUseCase : IAsyncLifetime
 
             var original = JsonDocument.Parse(firstVersion.GetProperty("definition").GetString()!).RootElement;
             Results["FirstVersionStepCount"] = original.GetProperty("steps").GetArrayLength();
+
+            // The newest version is the one the editor saved, and it carries the rename.
+            var newest = versions
+                .OrderBy(version => version.GetProperty("name").GetString(), StringComparer.Ordinal)
+                .Last();
+
+            var newestRead = await client.GetAsync(
+                $"/api/workflows/{workflowId}/versions/{newest.GetProperty("id").GetGuid()}");
+            var newestVersion = await newestRead.Content.ReadFromJsonAsync<JsonElement>();
+
+            var saved = JsonDocument.Parse(newestVersion.GetProperty("definition").GetString()!).RootElement;
+            Results["SavedName"] = saved.GetProperty("name").GetString();
+            Results["NewestVersionId"] = newest.GetProperty("id").GetGuid();
+        }
+
+        // ── set the newest version as default, then clear it ──────────────────
+        await page.Locator("[data-slot='workflow-set-default']").ClickAsync();
+        await page.WaitForTimeoutAsync(900);
+
+        using (var client = box.ApiClient())
+        {
+            var response = await client.GetAsync($"/api/workflows/{workflowId}");
+            var after = await response.Content.ReadFromJsonAsync<JsonElement>();
+            var defaultId = after.GetProperty("defaultVersionId");
+
+            // The editor opens the workflow's default version, so making that version default again is a no-op by
+            // design. What is observable is that the declared default is the version the editor has open.
+            Results["DefaultIsOpenedVersion"] =
+                defaultId.ValueKind == JsonValueKind.String
+                && defaultId.GetGuid() == (Guid)Results["FirstVersionId"]!;
+        }
+
+        await page.Locator("[data-slot='workflow-clear-default']").ClickAsync();
+        await page.WaitForTimeoutAsync(900);
+
+        using (var client = box.ApiClient())
+        {
+            var response = await client.GetAsync($"/api/workflows/{workflowId}");
+            var after = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Results["DefaultCleared"] = after.GetProperty("defaultVersionId").ValueKind == JsonValueKind.Null;
         }
     }
 

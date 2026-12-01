@@ -57,6 +57,22 @@ public sealed class SC02_WorkflowJourney : IClassFixture<WorkflowJourneyUseCase>
     [Trait("UAC", "08"), Fact]
     public void UAC08_SavingAppendsAVersion() => useCase.Results["VersionCountAfterSave"].Should().Be(2);
 
+    [Then("the name field present should be true")]
+    [Trait("UAC", "10"), Fact]
+    public void UAC10_TheNameIsEditable() => useCase.Results["NameFieldPresent"].Should().Be(true);
+
+    [Then("the saved name should be exact")]
+    [Trait("UAC", "11"), Fact]
+    public void UAC11_A_RenameIsSaved() => useCase.Results["SavedName"].Should().Be("RenamedDelivery");
+
+    [Then("the default is opened version should be true")]
+    [Trait("UAC", "12"), Fact]
+    public void UAC12_TheDefaultIsTheOpenedVersion() => useCase.Results["DefaultIsOpenedVersion"].Should().Be(true);
+
+    [Then("the default cleared should be true")]
+    [Trait("UAC", "13"), Fact]
+    public void UAC13_TheDefaultCanBeCleared() => useCase.Results["DefaultCleared"].Should().Be(true);
+
     [Then("the first version step count should be 2")]
     [Trait("UAC", "09"), Fact]
     public void UAC09_TheEarlierVersionIsUnchanged() => useCase.Results["FirstVersionStepCount"].Should().Be(2);

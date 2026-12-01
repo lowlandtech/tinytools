@@ -109,6 +109,42 @@ public sealed class WorkflowStore
             }
         }
 
+        /// <summary>Makes one version the workflow's default, which is what a CLI run resolves.</summary>
+        public async Task SetDefaultVersionAsync(
+            WorkflowStore store, Workflow workflow, Guid versionId, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentNullException.ThrowIfNull(workflow);
+
+            try
+            {
+                await library.SetDefaultVersionAsync(workflow.Id, versionId, ct);
+                await LoadAsync(store, ct);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+            {
+                store.Dispatch(new WorkflowFailed(exception.Message));
+            }
+        }
+
+        /// <summary>Removes the default marker, leaving the workflow with no current version.</summary>
+        public async Task ClearDefaultVersionAsync(
+            WorkflowStore store, Workflow workflow, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentNullException.ThrowIfNull(workflow);
+
+            try
+            {
+                await library.ClearDefaultVersionAsync(workflow.Id, ct);
+                await LoadAsync(store, ct);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+            {
+                store.Dispatch(new WorkflowFailed(exception.Message));
+            }
+        }
+
         /// <summary>
         /// Saves the open document as a new version.
         ///
