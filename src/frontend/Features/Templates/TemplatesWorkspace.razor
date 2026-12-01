@@ -15,6 +15,7 @@
 @inject TemplateEffects VersionEffects
 @inject IJSRuntime JS
 @inject LowlandTech.TinyTools.Frontend.Features.Workflows.WorkflowStore Workflows
+@inject LowlandTech.TinyTools.Frontend.Features.Workflows.WorkflowStore.Effects WorkflowEffects
 
 @*
     The templates workspace, laid out as the DSH workitems manager is: a fixed command bar, a paged
@@ -103,7 +104,28 @@
                     <p class="wi-error" role="alert" data-slot="error">@Store.State.Error</p>
                 }
 
-                @if (Store.State.Page.Count == 0)
+                @* Workflows first, in the same list: they are authored here, so they are found here. *@
+                @foreach (var workflow in Workflows.State.Workflows)
+                {
+                    <div class="wi-card" data-clickable="true"
+                         data-selected="@(Workflows.State.SelectedId == workflow.Id ? "true" : "false")"
+                         data-slot="workflow-card"
+                         data-workflow-id="@workflow.Id"
+                         @onclick="() => OpenWorkflowAsync(workflow)">
+                        <div class="wi-card-top">
+                            <span class="wi-id">@ShortId(workflow.Id)</span>
+                            <span class="wi-chip" data-slot="workflow-chip">
+                                <span class="wi-dot" style="background:#6d5cff"></span>
+                                Workflow
+                            </span>
+                            <span style="flex:1"></span>
+                            <span class="wi-weight" data-slot="workflow-versions">@workflow.Versions.Count versions</span>
+                        </div>
+                        <div class="wi-card-title">@workflow.Name</div>
+                    </div>
+                }
+
+                @if (Store.State.Page.Count == 0 && Workflows.State.Workflows.Count == 0)
                 {
                     <div class="wi-empty" data-slot="empty">
                         <p>No templates yet.</p>
@@ -452,6 +474,7 @@
     {
         Store.Changed += OnStoreChanged;
         VersionStore.Changed += OnStoreChanged;
+        Workflows.Changed += OnStoreChanged;
 
         // The catalogue is remote. A failure is shown as state rather than thrown out of the render,
         // which is what turned an unreachable API into a 500 on this page while the labels screen
@@ -461,6 +484,9 @@
             await Effects.LoadAsync(Store);
             BuildCatalogue();
             VersionEffects.LoadCached(VersionStore, Store.State.Templates);
+
+            // Workflows load alongside templates: one list, one page, so authoring is reachable rather than hidden.
+            await WorkflowEffects.LoadAsync(Workflows);
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
@@ -604,6 +630,28 @@
         }
 
         await SelectTemplateAsync(templateId);
+    }
+
+    /// <summary>
+    /// Opens a workflow's default version in the step editor.
+    ///
+    /// The version chosen is the declared default, because that is what the workflow says is current; the editor can
+    /// page to another once it is open.
+    /// </summary>
+    private async Task OpenWorkflowAsync(Workflow workflow)
+    {
+        ArgumentNullException.ThrowIfNull(workflow);
+
+        var versionId = workflow.Versions.FirstOrDefault(version => version.IsActive)?.Id
+            ?? workflow.Versions.FirstOrDefault()?.Id;
+
+        if (versionId is not { } id)
+        {
+            Workflows.Dispatch(new WorkflowFailed("This workflow has no versions to open."));
+            return;
+        }
+
+        await WorkflowEffects.OpenAsync(Workflows, workflow, id);
     }
 
     private async Task SelectTemplateAsync(Guid templateId)

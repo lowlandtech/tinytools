@@ -16,3 +16,4 @@ global using System.Reflection;
 global using System.Runtime.CompilerServices;
 global using LowlandTech.TinyTools.Workflows;
 global using System.Text.Json;
+global using LowlandTech.TinyTools.Frontend.Features.Workflows;
