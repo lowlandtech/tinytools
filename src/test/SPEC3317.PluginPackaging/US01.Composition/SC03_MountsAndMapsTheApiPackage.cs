@@ -65,5 +65,5 @@ public sealed class SC03_MountsAndMapsTheApiPackage : IClassFixture<UseCases.Plu
 
     [Then("the template route list should be exact")]
     [Trait("UAC", "22"), Fact]
-    public void UAC22_MapsTheTemplateResources() => ((string)useCase.Cases["Routes"]!).Should().Be("GET /|GET /{id:guid}|POST /|PUT /{id:guid}|DELETE /{id:guid}|POST /render|POST /versions/{id:guid}/validate");
+    public void UAC22_MapsTheTemplateResources() => ((string)useCase.Cases["Routes"]!).Should().Be("GET /|GET /{id:guid}|POST /|PUT /{id:guid}|DELETE /{id:guid}|POST /{templateId:guid}/versions|PUT /{templateId:guid}/versions/{versionId:guid}/default|POST /render|POST /versions/{id:guid}/validate");
 }

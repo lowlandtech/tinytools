@@ -16,27 +16,18 @@ public sealed class SC05_PublishesAndVerifiesTheContract : IAsyncLifetime, IClas
     private async Task WhenAsync()
     {
         var served = await _host.CreateClient().GetFromJsonAsync<JsonElement>("/openapi/v1.json");
-        var approved = JsonDocument.Parse(File.ReadAllText(ApprovePath())).RootElement;
+        using var approved = OpenApiContract.ReadApproved();
         useCase.Cases["Operations"] = OpenApiContract.Operations(served);
         useCase.Cases["Missing"] = OpenApiContract.Required(OpenApiContract.Operations(served), []);
         useCase.Cases["Schemes"] = string.Join(",", OpenApiContract.Schemes(served));
         useCase.Cases["GlobalSecurity"] = served.TryGetProperty("security", out var security) && security.GetArrayLength() > 0;
-        useCase.Cases["Drift"] = OpenApiContract.Differences(served, approved);
+        useCase.Cases["Drift"] = OpenApiContract.Differences(served, approved.RootElement);
 
         // The gate has to refuse a contract that drifted, or "no drift" means nothing.
         var mutated = JsonNode.Parse(served.GetRawText()!)!;
         mutated["paths"]!.AsObject().Remove("/api/templates/render");
-        useCase.Cases["MutatedDrift"] = OpenApiContract.Differences(
-            JsonDocument.Parse(mutated.ToJsonString()).RootElement, approved);
-    }
-
-    private static string ApprovePath()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "docs", "workitems", "README.md")))
-            directory = directory.Parent;
-        return Path.Combine(directory!.FullName, "src", "test", "SPEC3329.EndpointProtection",
-            "US01.EndpointProtection", "openapi.approved.json");
+        using var mutatedDocument = JsonDocument.Parse(mutated.ToJsonString());
+        useCase.Cases["MutatedDrift"] = OpenApiContract.Differences(mutatedDocument.RootElement, approved.RootElement);
     }
 
     public ValueTask InitializeAsync() { useCase.RunOnce(Given, () => WhenAsync().GetAwaiter().GetResult()); return ValueTask.CompletedTask; }

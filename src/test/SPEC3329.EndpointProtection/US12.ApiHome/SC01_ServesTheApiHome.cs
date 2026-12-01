@@ -7,8 +7,7 @@ namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US12.ApiHome;
 /// document the approved contract already governs (SPEC3346).
 ///
 /// Two things this proves rather than assumes: the page is reachable at "/" rather than at a
-/// sub-path a reader would have to know, and the document it renders is the four template
-/// operations rather than a second surface generated differently.
+/// sub-path a reader would have to know, and the document it renders matches the approved template paths.
 /// </summary>
 [Trait(Spec.SPEC, "3346")]
 [Trait(Spec.SC, "01")]
@@ -25,12 +24,12 @@ public sealed class SC01_ServesTheApiHome : IClassFixture<ApiHomeUseCase>
 
     [Given("the API host in development")]
     private void Given() =>
-        useCase.Cases["Host"] = new LowlandTech.TinyTools.Tests.SPEC3315.Server.US02.TemplateApi.TemplateApiFactory();
+        useCase.Cases["Host"] = new TemplateApiFactory();
 
     [When("the root and its document are requested")]
     private void When()
     {
-        using var host = (LowlandTech.TinyTools.Tests.SPEC3315.Server.US02.TemplateApi.TemplateApiFactory)useCase.Cases["Host"]!;
+        using var host = (TemplateApiFactory)useCase.Cases["Host"]!;
         var client = host.CreateClient();
 
         var root = client.GetAsync("/").GetAwaiter().GetResult();
@@ -41,20 +40,9 @@ public sealed class SC01_ServesTheApiHome : IClassFixture<ApiHomeUseCase>
         useCase.Cases["DocumentStatus"] = (int)document.StatusCode;
         var documentBody = document.Content.ReadAsStringAsync().GetAwaiter().GetResult();
 
-        using var parsed = System.Text.Json.JsonDocument.Parse(documentBody);
-        var actual = parsed.RootElement.GetProperty("paths").EnumerateObject().Select(p => p.Name).ToArray();
-
-        // The approved contract, not a second surface. Compared here rather than in an assertion so
-        // the scenario keeps one observable result per fact.
-        string[] expected =
-        [
-            "/api/templates",
-            "/api/templates/{id}",
-            "/api/templates/render",
-            "/api/templates/versions/{id}/validate",
-        ];
-
-        useCase.Cases["PathsMatchContract"] = actual.Length == expected.Length && expected.All(actual.Contains);
+        using var parsed = JsonDocument.Parse(documentBody);
+        using var approved = OpenApiContract.ReadApproved();
+        useCase.Cases["PathsMatchContract"] = OpenApiContract.Paths(parsed.RootElement).SequenceEqual(OpenApiContract.Paths(approved.RootElement), StringComparer.Ordinal);
         useCase.Cases["OpenApi"] = parsed.RootElement.GetProperty("openapi").GetString();
         useCase.Cases["RootIsHtml"] = rootBody.Contains("<!doctype html", StringComparison.OrdinalIgnoreCase);
         useCase.Cases["RootMentionsScalar"] = rootBody.Contains("scalar", StringComparison.OrdinalIgnoreCase);

@@ -38,7 +38,7 @@ public sealed class SC06_UpgradesLegacySchema : IClassFixture<UseCases.PluginPac
     private void When()
     {
         var connectionString = (string)useCase.Cases["ConnectionString"]!;
-        var anchor = (SqliteConnection)useCase.Cases["HostConnection"]!;
+        using var anchor = (SqliteConnection)useCase.Cases["HostConnection"]!;
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             { ["ConnectionStrings:DefaultConnection"] = connectionString }).Build();
         var services = new ServiceCollection();
@@ -59,9 +59,17 @@ public sealed class SC06_UpgradesLegacySchema : IClassFixture<UseCases.PluginPac
             Services = new Dictionary<Type, object> { [typeof(IDbContextFactory<TinyToolsDbContext>)] = factory }
         };
         var result = plugin.InstallAsync(install, CancellationToken.None).GetAwaiter().GetResult();
-        useCase.Cases["LegacyDataPreserved"] = result.Migration == PluginMigrationOutcome.AlreadyApplied
-            && SqliteTableCatalog.Contains(anchor, "TinyTools_Packages") && SqliteTableCatalog.HasRows(anchor, "TinyTools_Packages")
-            && SqliteTableCatalog.Contains(anchor, "TinyTools_Templates");
+        var repeat = plugin.InstallAsync(install, CancellationToken.None).GetAwaiter().GetResult();
+        var schemaUpgraded = SqliteTableCatalog.Contains(anchor, "TinyTools_Packages")
+            && SqliteTableCatalog.Contains(anchor, "TinyTools_Templates")
+            && SqliteTableCatalog.Contains(anchor, "TinyTools_TemplateLabelGroups")
+            && SqliteTableCatalog.Contains(anchor, "TinyTools_TemplateLabels")
+            && SqliteTableCatalog.Contains(anchor, "TinyTools_TemplateTemplateLabel");
+        using var command = anchor.CreateCommand();
+        command.CommandText = "SELECT Id FROM TinyTools_Packages";
+        useCase.Cases["LegacyDataPreserved"] = result.Migration == PluginMigrationOutcome.Applied
+            && repeat.Migration == PluginMigrationOutcome.AlreadyApplied
+            && schemaUpgraded && Equals(command.ExecuteScalar(), "legacy-package");
     }
 
     [Then("the existing TinyTools package data should be preserved")]

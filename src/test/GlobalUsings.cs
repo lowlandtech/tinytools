@@ -57,6 +57,7 @@ global using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace;
 global using LowlandTech.TinyTools.Frontend.Services.Http;
 global using LowlandTech.TinyTools.Tests.SPEC3315.Server.US02.TemplateApi;
 global using LowlandTech.TinyTools.Tests.SPEC3316.Templates.US02.TemplatesPage.UseCases;
+global using LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US01.EndpointProtection;
 global using LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US12.ApiHome.UseCases;
 global using LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US13.Workspace;
 global using LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US13.Workspace.UseCases;

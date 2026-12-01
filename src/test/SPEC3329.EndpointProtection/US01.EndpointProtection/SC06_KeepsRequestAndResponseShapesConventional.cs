@@ -48,7 +48,7 @@ public sealed class SC06_KeepsRequestAndResponseShapesConventional : IAsyncLifet
 
     [Then("the response keys should be camelCased")]
     [Trait("UAC", "01"), Fact]
-    public void UAC01_UsesOneCasing() => ((string)useCase.Cases["ResponseKeys"]!).Should().Be("id,name,isActive,versions,packages");
+    public void UAC01_UsesOneCasing() => ((string)useCase.Cases["ResponseKeys"]!).Should().Be("id,name,isActive,versions,packages,labels");
 
     [Then("the list is an array should be true")]
     [Trait("UAC", "02"), Fact]

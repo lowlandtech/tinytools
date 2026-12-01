@@ -39,7 +39,8 @@ public sealed class SC01_ServesTemplateContract : IAsyncLifetime, IClassFixture<
         var validated = await client.PostAsync($"/api/templates/versions/{version}/validate", null);
         useCase.Cases["Validated"] = (await validated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("valid").GetBoolean();
         var openApi = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
-        useCase.Cases["OpenApiPathCount"] = openApi.GetProperty("paths").EnumerateObject().Count();
+        using var approved = OpenApiContract.ReadApproved();
+        useCase.Cases["PathsMatchContract"] = OpenApiContract.Paths(openApi).SequenceEqual(OpenApiContract.Paths(approved.RootElement), StringComparer.Ordinal);
         useCase.Cases["AnonymousStatus"] = (await _production.CreateClient().GetAsync("/api/templates")).StatusCode;
         var keyed = _production.CreateClient();
         keyed.DefaultRequestHeaders.Add("X-Api-Key", "secret-key");
@@ -75,9 +76,9 @@ public sealed class SC01_ServesTemplateContract : IAsyncLifetime, IClassFixture<
     [Then("the validation should be true")]
     [Trait("UAC", "05"), Fact]
     public void UAC05_ValidatesTheVersion() => ((bool)useCase.Cases["Validated"]!).Should().Be(true);
-    [Then("the open api paths should have count 4")]
+    [Then("the OpenAPI path match should be true")]
     [Trait("UAC", "06"), Fact]
-    public void UAC06_PublishesTheDocumentedPaths() => ((int)useCase.Cases["OpenApiPathCount"]!).Should().Be(4);
+    public void UAC06_PublishesTheDocumentedPaths() => ((bool)useCase.Cases["PathsMatchContract"]!).Should().BeTrue();
     [Then("the anonymous production call should be unauthorized")]
     [Trait("UAC", "07"), Fact]
     public void UAC07_RefusesProductionWithoutAKey() => ((HttpStatusCode)useCase.Cases["AnonymousStatus"]!).Should().Be(HttpStatusCode.Unauthorized);
