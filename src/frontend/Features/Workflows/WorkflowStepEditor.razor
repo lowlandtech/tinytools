@@ -1,0 +1,229 @@
+@using LowlandTech.TinyTools.Frontend.Features.Workflows
+@using LowlandTech.TinyTools.Workflows
+@implements IDisposable
+@inject WorkflowStore Store
+
+@*
+    The ordered step list for a workflow, in the version-editor slot the template editor uses.
+
+    A workflow has no single content body - it has an order - so this replaces the Content/Text/Data tabs rather
+    than sitting beside them. Showing empty tabs next to a step list would invite the user to type into something
+    that is never saved.
+
+    Order is the list order. There is no order field, because a second ordering is a way for two things to disagree
+    about which step runs first.
+*@
+<div class="wi-step-editor" data-slot="step-editor">
+    <div class="wi-step-list" data-slot="step-list">
+        @if (Store.State.Steps.Count == 0)
+        {
+            <p class="wi-empty" data-slot="steps-empty">This workflow has no steps yet.</p>
+        }
+
+        @foreach (var (step, index) in Store.State.Steps.Select((value, position) => (value, position)))
+        {
+            <div class="wi-step-row" data-slot="step-row" data-step-index="@index"
+                 data-step-id="@step.Id" data-step-type="@step.Type"
+                 data-open="@(Store.State.OpenStepIndex == index ? "true" : "false")">
+                <button type="button" class="wi-step-open" data-slot="step-open"
+                        @onclick="() => Store.Dispatch(new WorkflowStepOpened(index))">
+                    <span class="wi-step-order">@(index + 1)</span>
+                    <span class="wi-step-type" data-slot="step-type-chip">@step.Type</span>
+                    <span class="wi-step-summary">@Summary(step)</span>
+                </button>
+
+                <span style="flex:1"></span>
+
+                <button type="button" class="wi-btn" data-variant="ghost" data-slot="step-up"
+                        disabled="@(index == 0)"
+                        @onclick="() => Store.Dispatch(new WorkflowStepMoved(index, index - 1))">↑</button>
+                <button type="button" class="wi-btn" data-variant="ghost" data-slot="step-down"
+                        disabled="@(index >= Store.State.Steps.Count - 1)"
+                        @onclick="() => Store.Dispatch(new WorkflowStepMoved(index, index + 1))">↓</button>
+                <button type="button" class="wi-btn" data-variant="ghost" data-slot="step-remove"
+                        @onclick="() => Store.Dispatch(new WorkflowStepRemoved(index))">Remove</button>
+            </div>
+
+            @if (Store.State.OpenStepIndex == index)
+            {
+                <div class="wi-step-form" data-slot="step-form">
+                    <label class="wi-field">
+                        <span class="wi-side-label">Type</span>
+                        <select class="wi-select" data-slot="step-type"
+                                @onchange="args => ChangeType(index, step, args.Value?.ToString())">
+                            <option value="template" selected="@(step.Type == "template")">template</option>
+                            <option value="command" selected="@(step.Type == "command")">command</option>
+                        </select>
+                    </label>
+
+                    @if (step.Type == "command")
+                    {
+                        <label class="wi-field">
+                            <span class="wi-side-label">Command</span>
+                            <input class="wi-input" data-slot="step-command" value="@step.Command"
+                                   @onchange="args => SetCommand(index, step, args.Value?.ToString())" />
+                        </label>
+                        <label class="wi-field">
+                            <span class="wi-side-label">Args</span>
+                            <input class="wi-input" data-slot="step-args"
+                                   value="@string.Join(' ', step.Args)"
+                                   @onchange="args => SetArgs(index, step, args.Value?.ToString())" />
+                        </label>
+                        <label class="wi-field">
+                            <span class="wi-side-label">Working directory</span>
+                            <input class="wi-input" data-slot="step-working-directory"
+                                   value="@step.WorkingDirectory"
+                                   @onchange="args => SetWorkingDirectory(index, step, args.Value?.ToString())" />
+                        </label>
+                    }
+                    else
+                    {
+                        @* A template step names a template and, through the pin, an exact version. Never a path:
+                           a path breaks the moment the author and the runner are different machines. *@
+                        <label class="wi-field">
+                            <span class="wi-side-label">Template</span>
+                            <input class="wi-input" data-slot="step-template" value="@step.Template"
+                                   @onchange="args => SetTemplate(index, step, args.Value?.ToString())" />
+                        </label>
+                        <label class="wi-field">
+                            <span class="wi-side-label">Output</span>
+                            <input class="wi-input" data-slot="step-output" value="@step.Output"
+                                   @onchange="args => SetOutput(index, step, args.Value?.ToString())" />
+                        </label>
+                    }
+
+                    <label class="wi-field">
+                        <span class="wi-side-label">When</span>
+                        <select class="wi-select" data-slot="step-when"
+                                @onchange="args => SetWhen(index, step, args.Value?.ToString())">
+                            @foreach (var when in WhenValues)
+                            {
+                                <option value="@when" selected="@(step.When == when)">@when</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="wi-step-actions">
+        <button type="button" class="wi-btn" data-slot="step-add-template" @onclick="AddTemplateStepAsync">
+            Add template step
+        </button>
+        <button type="button" class="wi-btn" data-slot="step-add-command" @onclick="AddCommandStepAsync">
+            Add command step
+        </button>
+    </div>
+
+    @if (Store.State.SaveRefusal is { } refusal)
+    {
+        @* Local refusal, before any round trip: a user is told while typing rather than by a server error. *@
+        <p class="wi-error" role="alert" data-slot="step-refusal">@refusal</p>
+    }
+</div>
+
+@code {
+    private static readonly string[] WhenValues = ["always", "changed", "never"];
+
+    protected override void OnInitialized() => Store.Changed += OnStoreChanged;
+
+    private void OnStoreChanged() => InvokeAsync(StateHasChanged);
+
+    private string Summary(WorkflowStep step) =>
+        step.Type == "command" ? step.Command ?? "(no command)" : step.Template ?? "(no template)";
+
+    private static List<string> SplitArgs(string? value) =>
+        [.. (value ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+
+    private Task AddTemplateStepAsync()
+    {
+        Store.Dispatch(new WorkflowStepAdded(new WorkflowStep
+        {
+            Id = $"step-{Store.State.Steps.Count + 1}",
+            Type = "template",
+            Output = "output.txt",
+            When = "always",
+            Item = "item",
+        }));
+
+        return Task.CompletedTask;
+    }
+
+    private Task AddCommandStepAsync()
+    {
+        Store.Dispatch(new WorkflowStepAdded(new WorkflowStep
+        {
+            Id = $"step-{Store.State.Steps.Count + 1}",
+            Type = "command",
+            When = "always",
+            Item = "item",
+        }));
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Changing a step's type discards the other type's fields, because keeping them would leave a step that carries
+    /// a command it will never run, or a template it will never render.
+    /// </summary>
+    private void ChangeType(int index, WorkflowStep step, string? type)
+    {
+        var next = new WorkflowStep
+        {
+            Id = step.Id,
+            Type = string.IsNullOrWhiteSpace(type) ? step.Type : type,
+            When = step.When,
+            ForEach = step.ForEach,
+            Item = step.Item,
+        };
+
+        if (next.Type == "template") next.Output = "output.txt";
+
+        Store.Dispatch(new WorkflowStepUpdated(index, next));
+    }
+
+    private void SetCommand(int index, WorkflowStep step, string? value) =>
+        Replace(index, step, copy => copy.Command = value);
+
+    private void SetArgs(int index, WorkflowStep step, string? value) =>
+        Replace(index, step, copy => copy.Args = SplitArgs(value));
+
+    private void SetWorkingDirectory(int index, WorkflowStep step, string? value) =>
+        Replace(index, step, copy => copy.WorkingDirectory = value);
+
+    private void SetTemplate(int index, WorkflowStep step, string? value) =>
+        Replace(index, step, copy => copy.Template = value);
+
+    private void SetOutput(int index, WorkflowStep step, string? value) =>
+        Replace(index, step, copy => copy.Output = value);
+
+    private void SetWhen(int index, WorkflowStep step, string? value) =>
+        Replace(index, step, copy => copy.When = string.IsNullOrWhiteSpace(value) ? "always" : value);
+
+    /// <summary>
+    /// Copies the step, applies one change and dispatches it. The state is immutable, so a step is never edited in
+    /// place behind the store.
+    /// </summary>
+    private void Replace(int index, WorkflowStep step, Action<WorkflowStep> mutate)
+    {
+        var next = new WorkflowStep
+        {
+            Id = step.Id,
+            Type = step.Type,
+            Template = step.Template,
+            Output = step.Output,
+            Command = step.Command,
+            Args = [.. step.Args],
+            WorkingDirectory = step.WorkingDirectory,
+            When = step.When,
+            ForEach = step.ForEach,
+            Item = step.Item,
+        };
+
+        mutate(next);
+        Store.Dispatch(new WorkflowStepUpdated(index, next));
+    }
+
+    public void Dispose() => Store.Changed -= OnStoreChanged;
+}
