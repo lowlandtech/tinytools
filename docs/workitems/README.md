@@ -79,6 +79,7 @@
 | M6-018 | SPEC3355-US01-SC01 | [Rebuild the templates workspace as the workitems manager layout](done/SPEC3355.US01.SC01.workitems-layout-workspace.md) | P1 | tinytools | M6-017 | done | true | [#135](https://github.com/lowlandtech/tinytools/issues/135) |
 | M6-019 | SPEC3356-US01-SC01 | [Label groups with values, exclusivity and the DSH label picker](doing/SPEC3356.US01.SC01.label-groups-and-picker.md) | P1 | tinytools | M6-018 | doing | true | [#136](https://github.com/lowlandtech/tinytools/issues/136) |
 | M6-020 | SPEC3357-US01-SC01 | [Add, page and select default template versions](done/SPEC3357.US01.SC01.template-version-management.md) | P1 | tinytools | M6-018 | done | true | [#137](https://github.com/lowlandtech/tinytools/issues/137) |
+| M6-021 | SPEC3358-US01-SC01 | [Dismiss the templates command menu with Escape](done/SPEC3358.US01.SC01.command-menu-escape.md) | P1 | tinytools | M6-018 | done | true | [#138](https://github.com/lowlandtech/tinytools/issues/138) |
 | M7-001 | SPEC3329-US01-SC01 | [Prove every template endpoint with real requests](done/SPEC3329.US01.SC01.base-endpoint-coverage.md) | P1 | tinytools | None | done | true | [#99](https://github.com/lowlandtech/tinytools/issues/99) |
 | M7-002 | SPEC3329-US01-SC02 | [Refuse every template call without a valid credential](done/SPEC3329.US01.SC02.caller-authorization.md) | P1 | tinytools | M7-001 | done | true | [#100](https://github.com/lowlandtech/tinytools/issues/100) |
 | M7-003 | SPEC3329-US01-SC03 | [Record caller provenance and trust no client identity](done/SPEC3329.US01.SC03.caller-provenance.md) | P2 | tinytools | M7-002 | done | true | [#101](https://github.com/lowlandtech/tinytools/issues/101) |
@@ -98,4 +99,3 @@
 | M7-017 | SPEC3342-US01-SC01 | [First-users validation slice](todo/SPEC3342.US01.SC01.first-users-validation-slice.md) | P1 | tinytools | None | todo | true | [#122](https://github.com/lowlandtech/tinytools/issues/122) |
 | M7-018 | SPEC3343-US01-SC01 | [Proposal: the product event vocabulary, and who owns it](todo/SPEC3343.US01.SC01.product-event-vocabulary.md) | P1 | tinytools | None | proposal | true | [#123](https://github.com/lowlandtech/tinytools/issues/123) |
 | M7-019 | SPEC3344-US01-SC01 | [Prepare the evidence instrument for the first-user pilot](done/SPEC3344.US01.SC01.pilot-evidence-instrument.md) | P1 | tinytools | None | done | true | [#124](https://github.com/lowlandtech/tinytools/issues/124) |
-

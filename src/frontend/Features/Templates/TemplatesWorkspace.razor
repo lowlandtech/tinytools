@@ -32,9 +32,10 @@
             @* ── command bar ─────────────────────────────────────────────── *@
             <div class="wi-toolbar-fixed">
                 <div class="wi-toolbar">
-                    <div class="wi-cmd">
+                    <div class="wi-cmd" @onkeydown="OnCommandKeyDown">
                         <div class="wi-cmd-field">
                             <button class="wi-cmd-caret" data-slot="scope"
+                                    aria-expanded="@(Store.State.IsCommandMenuOpen ? "true" : "false")"
                                     @onclick="() => Store.Dispatch(new WorkspaceCommandMenuToggled(!Store.State.IsCommandMenuOpen))">
                                 @Store.State.ActiveCommand
                             </button>
@@ -577,6 +578,12 @@
 
     private void OnSearch(ChangeEventArgs args) =>
         Store.Dispatch(new WorkspaceSearchChanged(args.Value?.ToString() ?? string.Empty));
+
+    private void OnCommandKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
+    {
+        if (!string.Equals(args.Key, "Escape", StringComparison.OrdinalIgnoreCase)) return;
+        Store.Dispatch(new WorkspaceCommandMenuToggled(false));
+    }
 
     private async Task OnSearchKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
     {
