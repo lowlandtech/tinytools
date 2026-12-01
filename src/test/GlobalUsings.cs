@@ -44,6 +44,8 @@ global using System.Text.RegularExpressions;
 global using Xunit;
 
 #if HOST_SPECS
+global using Microsoft.AspNetCore.Authorization;
+global using Microsoft.AspNetCore.Routing;
 // Provided by src/api, src/app or src/frontend, or transitively through them.
 global using LowlandTech.Core.Plugins;
 global using LowlandTech.Plugins;
