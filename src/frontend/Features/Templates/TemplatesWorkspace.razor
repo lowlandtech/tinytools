@@ -98,9 +98,10 @@
                     @foreach (var template in Store.State.Page)
                     {
                         <div class="wi-card" data-clickable="true"
+                             data-selected="@(Store.State.SelectedTemplateId == template.Id ? "true" : "false")"
                              data-slot="card"
                              data-template-id="@template.Id"
-                             @onclick="() => SelectTemplateAsync(template.Id)">
+                             @onclick="() => ToggleTemplateAsync(template.Id)">
                             <div class="wi-card-top">
                                 <span class="wi-id">@ShortId(template.Id)</span>
                                 <span class="wi-chip" style="border-color: @StateColor(template); color: @StateColor(template)">
@@ -109,7 +110,8 @@
                                 </span>
                                 <span style="flex:1"></span>
                                 <button class="wi-btn" data-variant="ghost" data-slot="edit"
-                                        @onclick="() => SelectTemplateAsync(template.Id)">Edit</button>
+                                        @onclick="() => SelectTemplateAsync(template.Id)"
+                                        @onclick:stopPropagation="true">Edit</button>
                             </div>
                             <div class="wi-card-title">@template.Name</div>
                             <div class="wi-labels">
@@ -411,6 +413,18 @@
     }
 
     private void OnStoreChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task ToggleTemplateAsync(Guid templateId)
+    {
+        if (Store.State.SelectedTemplateId == templateId)
+        {
+            Store.Dispatch(new WorkspaceTemplateSelected(null));
+            _versionPageIndex = 0;
+            return;
+        }
+
+        await SelectTemplateAsync(templateId);
+    }
 
     private async Task SelectTemplateAsync(Guid templateId)
     {

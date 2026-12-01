@@ -101,6 +101,7 @@
 .wi-card-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wi-card[data-clickable="true"]{cursor:pointer}
 .wi-card[data-clickable="true"]:hover{background:var(--dsw-alias-bg-layer-2)}
+.wi-card[data-selected="true"]{border-color:var(--dsw-alias-brand-primary);box-shadow:inset 3px 0 0 var(--dsw-alias-brand-primary)}
 .wi-id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.02em;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);border-radius:6px;padding:1px 6px}
 .wi-spacer{flex:1 1 auto}
 .wi-card-title{margin:0;font-size:15px;font-weight:600;line-height:1.35;word-break:break-word}

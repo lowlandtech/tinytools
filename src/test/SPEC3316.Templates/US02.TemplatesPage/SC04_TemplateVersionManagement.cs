@@ -33,6 +33,9 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
     private async Task WhenAsync()
     {
         var page = useCase.Page;
+        var templateCard = page.Locator($"[data-template-id='{useCase.TemplateId}']"); await templateCard.Locator(".wi-card-title").ClickAsync(); await page.Locator("[data-slot='version-pager']").WaitForAsync(new() { Timeout = 5000 }); await page.Locator("[data-slot='version-content']").WaitForAsync(new() { State = Microsoft.Playwright.WaitForSelectorState.Visible, Timeout = 5000 }); var selectedCardFeedback = await templateCard.GetAttributeAsync("data-selected") == "true" && await templateCard.EvaluateAsync<bool>("card => getComputedStyle(card).boxShadow !== 'none'");
+        await templateCard.Locator(".wi-card-title").ClickAsync(); var templateDrawer = page.Locator("[data-slot='drawer']"); try { await page.Locator($"[data-template-id='{useCase.TemplateId}'][data-selected='false']").WaitForAsync(new() { Timeout = 1000 }); } catch (TimeoutException) { } var drawerCount = await templateDrawer.CountAsync(); var selectedAttribute = await templateCard.GetAttributeAsync("data-selected"); var clearedShadow = await templateCard.EvaluateAsync<string>("card => getComputedStyle(card).boxShadow"); var clearedScope = await page.Locator("[data-slot='scope']").InnerTextAsync(); var newTemplateCount = await page.Locator("[data-slot='new-template']").CountAsync(); var searchReadonly = await page.Locator("[data-slot='search']").GetAttributeAsync("readonly"); var selectionCleared = drawerCount == 0 && selectedAttribute == "false" && clearedShadow == "none" && clearedScope == "Search" && newTemplateCount == 1 && searchReadonly is null;
+        if (await templateDrawer.CountAsync() > 0) await page.Locator("[data-slot='close']").ClickAsync(); await templateCard.Locator(".wi-card-title").ClickAsync(); await page.Locator("[data-slot='version-pager']").WaitForAsync(new() { Timeout = 5000 }); useCase.Results["TemplateSelectionToggles"] = selectedCardFeedback && selectionCleared;
         await page.Locator($"[data-template-id='{useCase.TemplateId}'] [data-slot='edit']").ClickAsync();
         await page.Locator("[data-slot='version-pager']").WaitForAsync(new() { Timeout = 5000 });
         useCase.Results["CommandbarVersionMode"] = await page.Locator("[data-slot='scope']").InnerTextAsync() == "New version" && await page.Locator("[data-slot='new-version']").CountAsync() == 1 && await page.Locator("[data-slot='version-create']").CountAsync() == 0 && await page.Locator("[data-slot='search']").GetAttributeAsync("readonly") is not null && await page.Locator("[data-slot='search']").GetAttributeAsync("placeholder") == "Press Enter or click New version";
@@ -60,7 +63,7 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
         useCase.Results["CreatedEditorMatchesSource"] = content == created.Content && text == created.Text && data == created.Json;
         useCase.Results["VersionPageNavigationWorked"] = firstPage.Contains("1 / 10", StringComparison.Ordinal) && secondPage.Contains("2 / 10", StringComparison.Ordinal) && lastPage.Contains("10 / 10", StringComparison.Ordinal) && returned.Contains("9 / 10", StringComparison.Ordinal) && firstVersionName == "v1" && secondVersionName == "v2" && lastVersionName == "v10" && firstPreviousDisabled && !firstNextDisabled && !lastPreviousDisabled && lastNextDisabled && firstDisabledOpacity < 1 && lastDisabledOpacity < 1 && (bool)useCase.Results["VersionRowsHidden"]! && (bool)useCase.Results["VersionPagerAtDrawerBottom"]!;
         await page.Locator("[data-slot='close']").ClickAsync(); await page.Locator("[data-slot='scope']").GetByText("Search", new() { Exact = true }).WaitForAsync();
-        useCase.Results["CommandbarJourneyWorked"] = (bool)useCase.Results["CommandbarVersionMode"]! && await page.Locator("[data-slot='new-template']").CountAsync() == 1 && await page.Locator("[data-slot='search']").GetAttributeAsync("readonly") is null;
+        var restoredSearch = await page.Locator("[data-slot='scope']").InnerTextAsync() == "Search" && await page.Locator("[data-slot='new-template']").CountAsync() == 1 && await page.Locator("[data-slot='search']").GetAttributeAsync("readonly") is null; useCase.Results["CommandbarJourneyWorked"] = (bool)useCase.Results["CommandbarVersionMode"]! && (bool)useCase.Results["TemplateSelectionToggles"]! && restoredSearch; useCase.Results["CommandbarJourneyDetails"] = $"versionMode={useCase.Results["CommandbarVersionMode"]}, selectedVisual={selectedCardFeedback}, deselected={selectionCleared}, restoredSearch={restoredSearch}";
     }
 
     [Then("Result.NewName should be \"v11\"")]
@@ -70,7 +73,6 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
     [Then("Result.NewIsDefault should be false")]
     [Trait("UAC", "02"), Fact]
     public void UAC02_NewVersionDoesNotReplaceTheDefault() => ((bool)useCase.Results["NewIsDefault"]!).Should().Be(false);
-
     [Then("Result.VersionPageNavigationWorked should be true")]
     [Trait("UAC", "03"), Fact]
     public void UAC03_PagesThroughVersionRows() => useCase.Results["VersionPageNavigationWorked"].Should().Be(true);
@@ -93,6 +95,6 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
 
     [Then("Result.CommandbarJourneyWorked should be true")]
     [Trait("UAC", "09"), Fact]
-    public void UAC09_UsesTheSelectedTemplateCommand() => useCase.Results["CommandbarJourneyWorked"].Should().Be(true);
+    public void UAC09_UsesTheSelectedTemplateCommand() => useCase.Results["CommandbarJourneyWorked"].Should().Be(true, (string)useCase.Results["CommandbarJourneyDetails"]!);
 }
 #endif
