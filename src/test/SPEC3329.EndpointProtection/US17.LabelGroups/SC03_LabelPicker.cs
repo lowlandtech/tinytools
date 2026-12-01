@@ -37,6 +37,8 @@ public sealed class SC03_LabelPicker : IClassFixture<PickerUseCase>
     [Trait("UAC", "03"), Fact]
     public void UAC03_EveryCatalogueLabelIsOffered() => useCase.Results["RowsBeforeSearch"].Should().Be(3);
 
+
+
     [Then("the rows after search should be 1")]
     [Trait("UAC", "04"), Fact]
     public void UAC04_TheSearchFiltersTheRows() => useCase.Results["RowsAfterSearch"].Should().Be(1);

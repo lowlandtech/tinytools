@@ -181,31 +181,29 @@ public sealed class PickerUseCase : IAsyncLifetime
 
         await page.Locator("[data-slot='label-picker-search']").ClickAsync();
         await page.Locator("[data-slot='label-picker-search']").PressSequentiallyAsync("Fea");
-
+        await page.Locator("[data-slot='label-picker-search']").PressAsync("Tab");
         // Record what the field actually holds, and whether the menu survived the fill.
         Results["SearchValue"] = await page.Locator("[data-slot='label-picker-search']").InputValueAsync();
         Results["MenuAfterFill"] = await page.Locator("[data-slot='label-picker-menu']").CountAsync();
+        // The field commits on change, so the re-render follows the Tab. One short settle, then measure.
+        await page.WaitForTimeoutAsync(300);
         Results["RowsAfterSearch"] = await page.Locator("[data-slot='label-picker-row']").CountAsync();
-        var html = await page.Locator("[data-slot='label-picker-menu']").EvaluateAsync<string>("e => e.innerHTML");
-        Results["PickerHtml"] = html.Replace("\n", " ").Substring(0, Math.Min(600, html.Length));
-
-        // Choosing Low from the exclusive group must replace High, not add to it.
+        // ── choosing Low from the exclusive group replaces High ─────────────────
+        // Clear the filter and commit it, because the field binds on change.
         await page.Locator("[data-slot='label-picker-search']").FillAsync("");
+        await page.Locator("[data-slot='label-picker-search']").PressAsync("Tab");
         await page.Locator("[data-slot='label-picker-row']", new() { HasTextString = "Low" }).First.ClickAsync();
+        await page.WaitForTimeoutAsync(700);
 
-        await Task.Delay(600);
         using (var client = box.ApiClient())
         {
             var saved = await client.GetFromJsonAsync<List<Template>>("/api/templates");
             var stored = saved!.First(t => t.Id == template.Id);
+
             Results["HasHigh"] = stored.Labels.Any(label => label.Title == "High");
             Results["HasLow"] = stored.Labels.Any(label => label.Title == "Low");
             Results["HasFeature"] = stored.Labels.Any(label => label.Title == "Feature");
         }
-
-        var shot = Path.Combine(Path.GetTempPath(), "tinytools-label-picker.png");
-        await page.ScreenshotAsync(new() { Path = shot });
-        Results["Screenshot"] = shot;
     }
 
     public async ValueTask DisposeAsync()
