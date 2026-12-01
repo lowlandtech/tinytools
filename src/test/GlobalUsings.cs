@@ -1,18 +1,17 @@
 // Project-wide global using directives for LowlandTech.TinyTools.Tests.
+//
+// The project references for src/api, src/app and src/frontend are conditioned on HostSpecs, so any import that
+// depends on one of them - directly or through the assemblies they bring in transitively - is gated on the same
+// symbol. Without this, a HostSpecs=false build (what CI runs) loses those assemblies and every one of their
+// namespaces becomes a compile error here.
 global using Bunit;
 global using ExecutionContext = LowlandTech.TinyTools.ExecutionContext;
 global using FluentAssertions;
 global using Humanizer;
 global using LowlandTech;
-global using LowlandTech.Core.Plugins;
-global using LowlandTech.Plugins;
 global using LowlandTech.TinyTools;
-global using LowlandTech.TinyTools.Api.Domain;
-global using LowlandTech.TinyTools.Api.Plugins;
 global using LowlandTech.TinyTools.Core.Abstractions;
 global using LowlandTech.TinyTools.Core.Entities;
-global using LowlandTech.TinyTools.Frontend;
-global using LowlandTech.TinyTools.Frontend.Features.Templates;
 global using LowlandTech.TinyTools.Generators;
 global using LowlandTech.TinyTools.LanguageServer;
 global using LowlandTech.TinyTools.Packs;
@@ -28,9 +27,6 @@ global using Microsoft.CodeAnalysis;
 global using Microsoft.CodeAnalysis.CSharp;
 global using Microsoft.CodeAnalysis.Diagnostics;
 global using Microsoft.CodeAnalysis.Text;
-global using Microsoft.Data.Sqlite;
-global using Microsoft.EntityFrameworkCore;
-global using Microsoft.Extensions.Configuration;
 global using Microsoft.Extensions.DependencyInjection;
 global using RazorLight;
 global using RazorLight.Caching;
@@ -46,9 +42,17 @@ global using System.Text.Json.Nodes;
 global using System.Text.Json.Serialization;
 global using System.Text.RegularExpressions;
 global using Xunit;
-#if NET10_0_OR_GREATER
+
+#if HOST_SPECS
+// Provided by src/api, src/app or src/frontend, or transitively through them.
+global using LowlandTech.Core.Plugins;
+global using LowlandTech.Plugins;
 global using LowlandTech.TinyTools.Api.Authorization;
+global using LowlandTech.TinyTools.Api.Domain;
 global using LowlandTech.TinyTools.Api.Endpoints;
+global using LowlandTech.TinyTools.Api.Plugins;
+global using LowlandTech.TinyTools.Frontend;
+global using LowlandTech.TinyTools.Frontend.Features.Templates;
 global using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace;
 global using LowlandTech.TinyTools.Frontend.Services.Http;
 global using LowlandTech.TinyTools.Tests.SPEC3315.Server.US02.TemplateApi;
@@ -66,6 +70,9 @@ global using Microsoft.AspNetCore.Hosting;
 global using Microsoft.AspNetCore.Hosting.Server;
 global using Microsoft.AspNetCore.Hosting.Server.Features;
 global using Microsoft.AspNetCore.Mvc.Testing;
+global using Microsoft.Data.Sqlite;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.Extensions.Configuration;
 global using Microsoft.Extensions.Hosting;
 global using Microsoft.Playwright;
 global using System.Net;

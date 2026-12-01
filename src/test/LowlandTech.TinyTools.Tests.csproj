@@ -28,6 +28,9 @@
 		     host references are dropped and every other spec still runs, instead of the matrix
 		     failing at restore and running nothing. -->
 		<HostSpecs Condition="'$(HostSpecs)' == ''">true</HostSpecs>
+		<!-- GlobalUsings.cs gates the host namespaces on this, because the project references that
+		     provide them are dropped in the same configuration. -->
+		<DefineConstants Condition="'$(HostSpecs)' == 'true'">$(DefineConstants);HOST_SPECS</DefineConstants>
 	</PropertyGroup>
 
 	<ItemGroup>

@@ -94,8 +94,7 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
     [Trait("UAC", "09"), Fact]
     public void UAC09_UsesTheSelectedTemplateCommand() => useCase.Results["CommandbarJourneyWorked"].Should().Be(true, (string)useCase.Results["CommandbarJourneyDetails"]!);
 
-    [Then("Result.EditorLayoutMatchesRequest should be true")]
-    [Trait("UAC", "10"), Fact]
+    [Then("Result.EditorLayoutMatchesRequest should be true")] [Trait("UAC", "10"), Fact]
     public void UAC10_UsesFullEditorAndDarkMetadataPanel() => useCase.Results["EditorLayoutMatchesRequest"].Should().Be(true);
 }
 #endif
