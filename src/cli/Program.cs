@@ -1,6 +1,7 @@
 
 const string Usage = """
     tinytools generate <workflow.yml> [--model model.json] [--root directory] [--templates directory]
+    tinytools generate --api <url> --workflow <id> [--version <id>] [--model model.json] [--root directory]
     tinytools render <template> [<template>...] --output <file> | --out-dir <dir> [--model model.json] [--root directory]
     tinytools test <directory> [--approve]
     tinytools watch <template> --output <file> [--model model.json] [--root directory]
@@ -31,6 +32,12 @@ if (!string.Equals(args[0], "generate", StringComparison.OrdinalIgnoreCase) || a
 {
     Console.Error.WriteLine(Usage);
     return 2;
+}
+
+// API mode takes its definition from the server, so there is no file to resolve first.
+if (args.Length > 1 && args[1] == "--api")
+{
+    return await RunApiWorkflowAsync(args);
 }
 
 var workflowFile = Path.GetFullPath(args[1]);
@@ -71,6 +78,120 @@ catch (Exception error) when (error is InvalidOperationException or IOException 
     Console.Error.WriteLine(error.Message);
     return 1;
 }
+
+/// <summary>
+/// Runs a workflow whose definition comes from a running Tinytools API.
+///
+/// The definition is fetched, then executed by the same runner, command executor and path confinement that file mode
+/// uses. Nothing about the workflow runs on the server: the API returned bytes.
+/// </summary>
+static async Task<int> RunApiWorkflowAsync(string[] args)
+{
+    var baseUrl = string.Empty;
+    Guid? workflowId = null;
+    Guid? versionId = null;
+    string? modelFile = null;
+    var root = Directory.GetCurrentDirectory();
+
+    for (var i = 1; i < args.Length; i++)
+    {
+        switch (args[i])
+        {
+            case "--workflow" when i + 1 < args.Length:
+                workflowId = Guid.Parse(args[++i]);
+                break;
+            case "--version" when i + 1 < args.Length:
+                versionId = Guid.Parse(args[++i]);
+                break;
+            case "--model" when i + 1 < args.Length:
+                modelFile = args[++i];
+                break;
+            case "--root" when i + 1 < args.Length:
+                root = args[++i];
+                break;
+            case "--api" when i + 1 < args.Length:
+                baseUrl = args[++i];
+                break;
+        }
+    }
+
+    if (string.IsNullOrWhiteSpace(baseUrl) || workflowId is not { } id)
+    {
+        Console.Error.WriteLine("API mode needs --api <url> and --workflow <id>.");
+        return 2;
+    }
+
+    // The credential comes from configuration, never argv: a secret in the process list is a secret leaked.
+    var apiKey = Environment.GetEnvironmentVariable("TINYTOOLS_API_KEY");
+
+    using var client = new HttpClient { BaseAddress = new Uri(baseUrl) };
+
+    if (!string.IsNullOrWhiteSpace(apiKey))
+        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
+
+    try
+    {
+        var workflowResponse = await client.GetAsync($"/api/workflows/{id}");
+        if (!workflowResponse.IsSuccessStatusCode)
+        {
+            Console.Error.WriteLine($"The workflow {id} could not be read: {(int)workflowResponse.StatusCode}.");
+            return 3;
+        }
+
+        var envelope = await workflowResponse.Content.ReadFromJsonAsync<WorkflowEnvelope>()
+            ?? throw new InvalidOperationException("The server returned no workflow.");
+
+        var resolved = versionId ?? envelope.DefaultVersionId;
+
+        if (resolved is not { } chosen)
+        {
+            Console.Error.WriteLine($"The workflow {id} has no default version; pass --version.");
+            return 3;
+        }
+
+        // Printed before execution: after a failure, "which version ran" is the first question asked.
+        Console.WriteLine($"workflow {envelope.Id} version {chosen}");
+
+        var versionResponse = await client.GetAsync($"/api/workflows/{id}/versions/{chosen}");
+        if (!versionResponse.IsSuccessStatusCode)
+        {
+            Console.Error.WriteLine($"The version {chosen} could not be read: {(int)versionResponse.StatusCode}.");
+            return 3;
+        }
+
+        var version = await versionResponse.Content.ReadFromJsonAsync<WorkflowVersionEnvelope>()
+            ?? throw new InvalidOperationException("The server returned no version.");
+
+        var definition = JsonSerializer.Deserialize<WorkflowDefinition>(
+            version.Definition,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            ?? throw new InvalidOperationException("The stored definition is not a workflow.");
+
+        object? model = modelFile is null
+            ? null
+            : ToModel(JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(modelFile)));
+
+        var runner = new WorkflowRunner();
+        var result = await runner.RunAsync(
+            definition,
+            root,
+            model,
+            (step, stepRoot, cancellationToken) => WorkflowCommandExecutor.RunAsync(step, stepRoot, cancellationToken),
+            templateRootDirectory: root);
+
+        foreach (var step in result.Steps)
+            Console.WriteLine($"{(step.Changed ? "changed" : "unchanged"),-9} {step.Id ?? step.Type}: {step.Message}");
+
+        return result.Steps.Any(step => !step.Changed && step.Message?.Contains("refus", StringComparison.OrdinalIgnoreCase) == true) ? 1 : 0;
+    }
+    catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidOperationException)
+    {
+        Console.Error.WriteLine(exception.Message);
+        return 3;
+    }
+}
+
+
 
 static object? ToModel(JsonElement value) => value.ValueKind switch
 {
@@ -215,3 +336,9 @@ static async Task<int> RunWatch(string[] args)
 
     return 0;
 }
+
+
+/// <summary>What the workflow list and detail routes return, as the CLI reads it.</summary>
+internal sealed record WorkflowEnvelope(Guid Id, string Name, Guid? DefaultVersionId);
+/// <summary>One version's payload.</summary>
+internal sealed record WorkflowVersionEnvelope(Guid Id, Guid WorkflowId, string Name, string Definition);
