@@ -48,6 +48,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\core\LowlandTech.TinyTools.Core.csproj" />
+		<!-- The workflow contract lives in the library, and the editor authors that contract rather than a copy. -->
+		<ProjectReference Include="..\lib\LowlandTech.TinyTools.csproj" />
   </ItemGroup>
 
 </Project>
