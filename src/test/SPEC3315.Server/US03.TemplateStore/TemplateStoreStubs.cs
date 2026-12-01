@@ -5,10 +5,10 @@ namespace LowlandTech.TinyTools.Tests.SPEC3315.Server.US03.TemplateStore;
 /// <summary>A store that records what the effects dispatch.</summary>
 public sealed class RecordingStore : ITemplateStore
 {
-    public TemplateState State { get; } = new();
+    public TemplateState State { get; private set; } = new();
     public List<object> Dispatched { get; } = [];
     public event Action? Changed;
-    public void Dispatch(object action) { Dispatched.Add(action); Changed?.Invoke(); }
+    public void Dispatch(object action) { Dispatched.Add(action); State = TemplateReducer.Reduce(State, action); Changed?.Invoke(); }
 }
 
 /// <summary>A library that answers with fixed data and records the calls.</summary>

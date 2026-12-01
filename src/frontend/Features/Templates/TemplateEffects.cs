@@ -45,14 +45,24 @@ public sealed class TemplateEffects(ITemplateLibrary library)
         ArgumentNullException.ThrowIfNull(store);
 
         var templates = await library.ListAsync(ct);
+        LoadCached(store, templates);
+    }
+
+    /// <summary>Seeds the version store from the workspace's already loaded template records.</summary>
+    public void LoadCached(ITemplateStore store, IReadOnlyList<Template> templates)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(templates);
+
+        var snapshot = templates.ToList();
         var cache = new Dictionary<Guid, TemplateVersion?>();
-        foreach (var template in templates)
+        foreach (var template in snapshot)
         {
             foreach (var version in template.Versions)
                 cache[version.Id] = version;
         }
 
-        store.Dispatch(new TemplatesLoaded(templates, cache));
+        store.Dispatch(new TemplatesLoaded(snapshot, cache));
     }
 
     /// <summary>
@@ -72,7 +82,14 @@ public sealed class TemplateEffects(ITemplateLibrary library)
             ? store.State.FindVersion(action.EntityId)?.TemplateId ?? action.EntityId
             : action.EntityId;
 
-        var template = await library.GetAsync(templateId, ct);
+        var template = store.State.FindTemplate(templateId);
+        if (template is null)
+        {
+            template = await library.GetAsync(templateId, ct);
+            if (template is not null)
+                LoadCached(store, [.. store.State.AllItems, template]);
+        }
+
         var versions = template?.Versions
             .OrderByDescending(version => version.Name, StringComparer.Ordinal)
             .ToList() ?? [];
