@@ -1,7 +1,7 @@
 
 const string Usage = """
     tinytools generate <workflow.yml> [--model model.json] [--root directory] [--templates directory]
-    tinytools generate --api <url> --workflow <id> [--version <id>] [--model model.json] [--root directory]
+    tinytools generate --api <url> --workflow <id> [--version <id>] [--model model.json] [--root directory] [--templates directory]
     tinytools render <template> [<template>...] --output <file> | --out-dir <dir> [--model model.json] [--root directory]
     tinytools test <directory> [--approve]
     tinytools watch <template> --output <file> [--model model.json] [--root directory]
@@ -92,6 +92,7 @@ static async Task<int> RunApiWorkflowAsync(string[] args)
     Guid? versionId = null;
     string? modelFile = null;
     var root = Directory.GetCurrentDirectory();
+    var templateRoot = Directory.GetCurrentDirectory();
 
     for (var i = 1; i < args.Length; i++)
     {
@@ -108,6 +109,9 @@ static async Task<int> RunApiWorkflowAsync(string[] args)
                 break;
             case "--root" when i + 1 < args.Length:
                 root = args[++i];
+                break;
+            case "--templates" when i + 1 < args.Length:
+                templateRoot = args[++i];
                 break;
             case "--api" when i + 1 < args.Length:
                 baseUrl = args[++i];
@@ -177,7 +181,10 @@ static async Task<int> RunApiWorkflowAsync(string[] args)
             root,
             model,
             (step, stepRoot, cancellationToken) => WorkflowCommandExecutor.RunAsync(step, stepRoot, cancellationToken),
-            templateRootDirectory: root);
+            // The template root is where the caller's templates live, not where output is written: a workflow
+            // fetched from the API names templates that exist on this machine, and --root only says where its
+            // output goes.
+            templateRootDirectory: templateRoot);
 
         foreach (var step in result.Steps)
             Console.WriteLine($"{(step.Changed ? "changed" : "unchanged"),-9} {step.Id ?? step.Type}: {step.Message}");
