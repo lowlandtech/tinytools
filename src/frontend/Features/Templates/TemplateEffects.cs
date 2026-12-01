@@ -98,6 +98,7 @@ public sealed class TemplateEffects(ITemplateLibrary library)
         store.Dispatch(new TemplateVersionsLoaded(action.EntityId, versions));
     }
 
+
     /// <summary>
     /// Validates one version and reports the outcome, including the server's own
     /// refusal text, so the page can show why a version did not validate.

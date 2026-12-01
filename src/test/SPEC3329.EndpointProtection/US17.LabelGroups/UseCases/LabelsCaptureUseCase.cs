@@ -54,10 +54,11 @@ public sealed class LabelsCaptureUseCase : IAsyncLifetime
         await page.Locator("[data-slot='label-group']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
         Results["GroupAppeared"] = await page.Locator("[data-slot='label-group']").CountAsync() == 1;
 
-        // The command bar is the way to add a label: type a name and press Enter. The per-group button was
-        // removed on request, so this journey drives the surface that exists.
-        await page.Locator("[data-slot='label-search']").FillAsync("urgent");
-        await page.Locator("[data-slot='label-search']").PressAsync("Enter");
+        // Labels are authored through the selected group in the command bar. Keep this browser
+        // journey on that supported path instead of targeting the removed per-group add button.
+        var labelInput = page.Locator("[data-slot='label-search']");
+        await labelInput.FillAsync("Label 1");
+        await labelInput.PressAsync("Enter");
         await page.Locator("[data-slot='label-row']").WaitForAsync(new() { State = WaitForSelectorState.Visible });
         Results["LabelAppeared"] = await page.Locator("[data-slot='label-row']").CountAsync() == 1;
 

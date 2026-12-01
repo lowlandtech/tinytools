@@ -778,7 +778,16 @@
         var next = LabelSelection.Toggle([.. template.Labels], label, _labelGroups);
 
         if (Store.State.Selected is { } selected)
-            await Effects.SetLabelsAsync(Store, selected, next);
+        {
+            try
+            {
+                await Effects.SetLabelsAsync(Store, selected, next);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException)
+            {
+                Store.Dispatch(new WorkspaceFailed(exception.Message));
+            }
+        }
     }
 
     private async Task AddLabelAsync()

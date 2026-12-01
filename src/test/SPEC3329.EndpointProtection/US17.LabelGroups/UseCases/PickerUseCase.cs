@@ -151,7 +151,8 @@ public sealed class PickerUseCase : IAsyncLifetime
 
         Results["SeededId"] = template.Id;
         Results["ApiLabels"] = (await box.ReadAllAsync()).FirstOrDefault(t => t.Id == template.Id)?.Labels.Count ?? -1;
-        Results["BodyText"] = (await page.Locator("body").InnerTextAsync())[..Math.Min(400, (await page.Locator("body").InnerTextAsync()).Length)];
+        var bodyText = await page.Locator("body").InnerTextAsync();
+        Results["BodyText"] = bodyText[..Math.Min(400, bodyText.Length)];
         // The card is looked for without throwing: a missing card is the thing under diagnosis, and an
         // exception out of the fixture would hide the reason instead of reporting it.
         var card = page.Locator($"[data-template-id='{template.Id}']");
@@ -179,31 +180,46 @@ public sealed class PickerUseCase : IAsyncLifetime
         Results["RowsBeforeSearch"] = await page.Locator("[data-slot='label-picker-row']").CountAsync();
         Results["RowTitles"] = string.Join(",", await page.Locator("[data-slot='label-picker-row']").AllInnerTextsAsync());
 
-        await page.Locator("[data-slot='label-picker-search']").ClickAsync();
-        await page.Locator("[data-slot='label-picker-search']").PressSequentiallyAsync("Fea");
-        await page.Locator("[data-slot='label-picker-search']").PressAsync("Tab");
+        var pickerSearch = page.Locator("[data-slot='label-picker-search']");
+        await pickerSearch.FillAsync("Fea");
+        await pickerSearch.PressAsync("Tab");
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('[data-slot=label-picker-row]').length === 1");
         // Record what the field actually holds, and whether the menu survived the fill.
         Results["SearchValue"] = await page.Locator("[data-slot='label-picker-search']").InputValueAsync();
         Results["MenuAfterFill"] = await page.Locator("[data-slot='label-picker-menu']").CountAsync();
-        // The field commits on change, so the re-render follows the Tab. One short settle, then measure.
-        await page.WaitForTimeoutAsync(300);
         Results["RowsAfterSearch"] = await page.Locator("[data-slot='label-picker-row']").CountAsync();
         // ── choosing Low from the exclusive group replaces High ─────────────────
         // Clear the filter and commit it, because the field binds on change.
-        await page.Locator("[data-slot='label-picker-search']").FillAsync("");
-        await page.Locator("[data-slot='label-picker-search']").PressAsync("Tab");
+        await pickerSearch.FillAsync("");
+        await pickerSearch.PressAsync("Tab");
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('[data-slot=label-picker-row]').length === 3");
         await page.Locator("[data-slot='label-picker-row']", new() { HasTextString = "Low" }).First.ClickAsync();
-        await page.WaitForTimeoutAsync(700);
-
-        using (var client = box.ApiClient())
+        // The API call is made from the server-side Blazor circuit, so it is not a browser-network
+        // response. The updated trigger is rendered only after the awaited save completes.
+        try
         {
-            var saved = await client.GetFromJsonAsync<List<Template>>("/api/templates");
-            var stored = saved!.First(t => t.Id == template.Id);
-
-            Results["HasHigh"] = stored.Labels.Any(label => label.Title == "High");
-            Results["HasLow"] = stored.Labels.Any(label => label.Title == "Low");
-            Results["HasFeature"] = stored.Labels.Any(label => label.Title == "Feature");
+            await page.WaitForFunctionAsync("() => { const labels = [...document.querySelectorAll('[data-slot=labels] .wi-chip')].map(e => e.textContent.trim()); return labels.some(x => x.includes('Low')) && labels.some(x => x.includes('Feature')) && labels.every(x => !x.includes('High')); }",
+                null, new() { Timeout = 5000 });
         }
+        catch (TimeoutException)
+        {
+            var body = (await page.Locator("body").InnerTextAsync()).Replace("\r", "").Replace("\n", " | ");
+            var screenshot = Path.Combine(Path.GetTempPath(), "tinytools-label-picker-failure.png");
+            await page.ScreenshotAsync(new() { Path = screenshot });
+            throw new InvalidOperationException($"Label selection did not finish. Body={body}; Screenshot={screenshot}");
+        }
+
+        // The browser event completes after the awaited store write. Confirm the persisted server record
+        // directly after the rendered selection has settled.
+        var persisted = (await box.ReadAllAsync()).FirstOrDefault(item => item.Id == template.Id)
+            ?? throw new InvalidOperationException($"Template {template.Id} was not returned by the API after label selection.");
+        Results["HasHigh"] = persisted.Labels.Any(label => label.Title == "High");
+        Results["HasLow"] = persisted.Labels.Any(label => label.Title == "Low");
+        Results["HasFeature"] = persisted.Labels.Any(label => label.Title == "Feature");
+
+        var shot = Path.Combine(Path.GetTempPath(), "tinytools-label-picker.png");
+        await page.ScreenshotAsync(new() { Path = shot });
+        Results["Screenshot"] = shot;
     }
 
     public async ValueTask DisposeAsync()

@@ -1,4 +1,7 @@
 #if NET10_0_OR_GREATER
+using System.Net.Http.Json;
+using LowlandTech.TinyTools.Core.Entities;
+using LowlandTech.TinyTools.Tests.SPEC3316.Templates.US02.TemplatesPage.UseCases;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3316.Templates.US02.TemplatesPage;
 
@@ -81,20 +84,17 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
     [Then("Result.DefaultWhenEnabled should be \"v10,true\"")]
     [Trait("UAC", "05"), Fact]
     public void UAC05_PersistsTheSelectedDefault() => ((string)useCase.Results["DefaultWhenEnabled"]!).Should().Be("v10,true");
-
     [Then("Result.EnabledDefaultCount should be 1")]
     [Trait("UAC", "06"), Fact]
     public void UAC06_EnforcesOneDefaultVersion() => ((int)useCase.Results["EnabledDefaultCount"]!).Should().Be(1);
-
     [Then("Result.ClearedDefaultCount should be 0")]
     [Trait("UAC", "07"), Fact]
     public void UAC07_ClearsTheCurrentDefault() => ((int)useCase.Results["ClearedDefaultCount"]!).Should().Be(0);
-
     [Then("Result.CommandbarJourneyWorked should be true")]
     [Trait("UAC", "09"), Fact]
     public void UAC09_UsesTheSelectedTemplateCommand() => useCase.Results["CommandbarJourneyWorked"].Should().Be(true, (string)useCase.Results["CommandbarJourneyDetails"]!);
-
-    [Then("Result.EditorLayoutMatchesRequest should be true")] [Trait("UAC", "10"), Fact]
+    [Then("Result.EditorLayoutMatchesRequest should be true")]
+    [Trait("UAC", "10"), Fact]
     public void UAC10_UsesFullEditorAndDarkMetadataPanel() => useCase.Results["EditorLayoutMatchesRequest"].Should().Be(true);
 }
 #endif

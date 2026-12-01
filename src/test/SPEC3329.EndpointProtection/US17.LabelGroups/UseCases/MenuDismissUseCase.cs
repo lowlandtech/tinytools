@@ -54,7 +54,7 @@ public sealed class MenuDismissUseCase : IAsyncLifetime
             "() => document.activeElement ? (document.activeElement.getAttribute('data-slot') || document.activeElement.tagName) : 'none'");
 
         await page.Keyboard.PressAsync("Escape");
-        await page.WaitForTimeoutAsync(300);
+        await menu.WaitForAsync(new() { State = WaitForSelectorState.Detached });
 
         Results["MenuAfterEscape"] = await menu.CountAsync();
         Results["EscapeCloses"] = Results["MenuAfterEscape"] is 0;
@@ -68,7 +68,7 @@ public sealed class MenuDismissUseCase : IAsyncLifetime
 
         // Wait for the re-render rather than reading the count in the same tick as the click: the first
         // version of this read reported False for a menu that had already closed.
-        await page.WaitForTimeoutAsync(300);
+        await menu.WaitForAsync(new() { State = WaitForSelectorState.Detached });
         Results["OutsideCloses"] = await menu.CountAsync() == 0;
     }
 

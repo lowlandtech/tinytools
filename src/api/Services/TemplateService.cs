@@ -62,14 +62,34 @@ public sealed class TemplateService(TinyToolsDbContext database, ITemplateExecut
 
     public async Task<Template?> UpdateAsync(Template template, CancellationToken ct = default)
     {
-        // A modified row that does not exist makes EF throw a concurrency exception, which the
-        // endpoint cannot turn into a 404. A missing template is a lookup answer, not a failure.
-        var exists = await database.Templates.AsNoTracking().AnyAsync(row => row.Id == template.Id, ct);
-        if (!exists) return null;
+        // Load the aggregate's existing label links. Marking a disconnected template Modified only
+        // updates the template row; EF does not infer replacements for its many-to-many Labels
+        // collection. That left a label picker looking successful while a reload restored the old set.
+        var current = await database.Templates
+            .Include(row => row.Versions)
+            .Include(row => row.Packages).ThenInclude(package => package.Imports)
+            .Include(row => row.Labels).ThenInclude(label => label.Group)
+            .FirstOrDefaultAsync(row => row.Id == template.Id, ct);
+        if (current is null) return null;
 
-        database.Entry(template).State = EntityState.Modified;
+        current.Name = template.Name;
+        current.IsActive = template.IsActive;
+        var labelIds = template.Labels.Select(label => label.Id).ToHashSet();
+        foreach (var removed in current.Labels.Where(label => !labelIds.Contains(label.Id)).ToArray())
+            current.Labels.Remove(removed);
+
+        var existingIds = current.Labels.Select(label => label.Id).ToHashSet();
+        var labelsToAdd = labelIds.Except(existingIds).ToArray();
+        if (labelsToAdd.Length > 0)
+        {
+            var labels = await database.TemplateLabels
+                .Where(label => labelsToAdd.Contains(label.Id))
+                .ToListAsync(ct);
+            foreach (var label in labels) current.Labels.Add(label);
+        }
+
         await database.SaveChangesAsync(ct);
-        return template;
+        return current;
     }
 
     public async Task<TemplateVersion?> CreateVersionAsync(Guid templateId, TemplateVersionDraft draft, CancellationToken ct = default)
