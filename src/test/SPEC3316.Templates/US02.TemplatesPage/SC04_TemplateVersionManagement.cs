@@ -25,7 +25,7 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
         for (var index = 1; index <= 10; index++) template.Versions.Add(new TemplateVersion { Id = Guid.NewGuid(), TemplateId = template.Id, Name = $"v{index}", IsActive = index == 1, Content = $"class ${{Context.Model.Name}} // v{index}", Json = $$"""{"Name":"Order{{index}}"}""", Text = $"class Order{index}" });
         using var response = await useCase.Box.ApiClient().PostAsJsonAsync("/api/templates", template); response.EnsureSuccessStatusCode();
         useCase.TemplateId = template.Id;
-        await useCase.Page.GotoAsync($"{useCase.AppAddress}/templates"); await useCase.CircuitConnected.Task.WaitAsync(TimeSpan.FromSeconds(10)); await Task.Delay(250);
+        await useCase.Page.GotoAsync($"{useCase.AppAddress}/templates"); await useCase.CircuitConnected.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await useCase.Page.Locator($"[data-template-id='{template.Id}']").WaitForAsync(new() { State = Microsoft.Playwright.WaitForSelectorState.Visible });
     }
 
@@ -49,7 +49,7 @@ public sealed class SC04_TemplateVersionManagement : IClassFixture<VersionManage
         var lastPage = await page.Locator("[data-slot='version-pager-text']").InnerTextAsync(); var lastVersionName = await page.Locator("[data-slot='version-current']").GetAttributeAsync("data-version-name");
         var defaultSwitch = page.Locator("[data-slot='version-default']");
         await defaultSwitch.ClickAsync(); await useCase.WaitForDefaultAsync(true);
-        var versions = (await useCase.Box.ReadAllAsync()).Single(template => template.Id == useCase.TemplateId).Versions; useCase.Results["DefaultWhenEnabled"] = $"{versions.Single(version => version.IsActive).Name},{(await defaultSwitch.IsCheckedAsync()).ToString().ToLowerInvariant()}";
+        var versions = (await useCase.Box.ReadAllAsync()).Single(template => template.Id == useCase.TemplateId).Versions; useCase.Results["DefaultWhenEnabled"] = $"{versions.Single(version => version.IsActive).Name},{(await defaultSwitch.GetAttributeAsync("aria-checked"))}";
         useCase.Results["EnabledDefaultCount"] = versions.Count(version => version.IsActive);
         await defaultSwitch.ClickAsync(); await useCase.WaitForDefaultAsync(false);
         useCase.Results["ClearedDefaultCount"] = (await useCase.Box.ReadAllAsync()).Single(template => template.Id == useCase.TemplateId).Versions.Count(version => version.IsActive);

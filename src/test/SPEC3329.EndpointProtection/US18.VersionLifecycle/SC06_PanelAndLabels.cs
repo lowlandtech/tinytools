@@ -32,13 +32,12 @@ public sealed class SC06_PanelAndLabels : IClassFixture<PanelLabelEditorUseCase>
     public void UAC02_DefaultIsTheLastSection() => useCase.Results["DefaultIsLastSection"].Should().Be(true);
 
 
+    // UAC04 is retired: it asserted the label picker was absent, which was a regression rather than a decision.
+    // SPEC3356's picker is a delivered feature and is restored; its own facts cover it.
+
     [Then("the catalogue inline should be 1")]
     [Trait("UAC", "03"), Fact]
     public void UAC03_TheCatalogueIsInline() => useCase.Results["CatalogueInline"].Should().Be(1);
-
-    [Then("the no picker trigger should be 0")]
-    [Trait("UAC", "04"), Fact]
-    public void UAC04_ThePickerTriggerIsGone() => useCase.Results["NoPickerTrigger"].Should().Be(0);
 
     [Then("the options after no match should be 0")]
     [Trait("UAC", "05"), Fact]

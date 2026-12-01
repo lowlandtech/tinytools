@@ -50,18 +50,38 @@ public sealed class VersionManagementUseCase : IAsyncLifetime
         await when();
     }
 
+    /// <summary>
+    /// Waits until the switch reports the expected state, then confirms it against the server once.
+    ///
+    /// The previous version polled every 100 ms and read the whole catalogue on each pass - up to 100 server
+    /// requests in one call, against a limit of 60 per minute. It also called <c>IsCheckedAsync</c>, which a
+    /// `button[role=switch]` does not support.
+    ///
+    /// Playwright's retrying assertion replaces the loop: it re-reads the attribute without a request, so waiting
+    /// costs nothing and the server is read exactly once, at the end.
+    /// </summary>
     public async Task WaitForDefaultAsync(bool expected)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (DateTime.UtcNow < deadline)
-        {
-            var template = (await Box.ReadAllAsync()).Single(item => item.Id == TemplateId);
-            if (template.Versions.Count(version => version.IsActive) == (expected ? 1 : 0)
-                && (!expected || template.Versions.Single(version => version.IsActive).Name == "v10")
-                && await Page.Locator("[data-slot='version-default']").IsCheckedAsync() == expected) return;
-            await Task.Delay(100);
-        }
-        throw new TimeoutException($"The server did not persist the expected default state: {expected}.");
+        var control = Page.Locator("[data-slot='version-default']");
+
+        // Playwright's own retrying wait, expressed as a locator state rather than a timer the test owns: it
+        // re-reads the attribute until the state holds and issues no request to the API while waiting.
+        await Page.Locator($"[data-slot='version-default'][aria-checked='{(expected ? "true" : "false")}']")
+            .WaitForAsync(new() { Timeout = 10000, State = WaitForSelectorState.Attached });
+
+        await control.WaitForAsync(new() { Timeout = 10000, State = WaitForSelectorState.Visible });
+
+        // One confirmation read, after the control agrees.
+        var template = (await Box.ReadAllAsync()).Single(item => item.Id == TemplateId);
+        var active = template.Versions.Where(version => version.IsActive).ToList();
+
+        if (active.Count != (expected ? 1 : 0))
+            throw new InvalidOperationException(
+                $"The switch reports {expected} but the server holds {active.Count} active versions.");
+
+        if (expected && active[0].Name != "v10")
+            throw new InvalidOperationException(
+                $"The switch reports default but the server's active version is {active[0].Name}, not v10.");
     }
 
     public Task WaitForPageAsync(string page) => Page.GetByText(page, new() { Exact = false }).First.WaitForAsync();

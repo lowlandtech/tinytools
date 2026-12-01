@@ -404,6 +404,24 @@
                         </section>
 
                         <section class="wi-meta-section">
+                            @* The picker is the shared way to choose a label: it searches the whole catalogue and
+                               applies through the group's exclusivity rule. SPEC3360 replaced it with an inline
+                               editor to fix a layout problem, which lost the picker altogether - the component and
+                               its styles were still here, only its usage had gone. It is back beside the inline
+                               editor rather than instead of it. *@
+                            <LabelPicker @key="selected.Id" TItem="TemplateLabel"
+                                         Items="_catalogue"
+                                         NameOf="@(label => label.Title)"
+                                         MetaOf="@(label => (double?)label.Value)"
+                                         TagOf="@(label => label.Group?.Name)"
+                                         IsSelected="@(label => selected.Labels.Any(applied => applied.Id == label.Id))"
+                                         OnChosen="@(label => ChooseLabelAsync(selected, label))"
+                                         Placeholder="Add label"
+                                         SearchPlaceholder="Search labels"
+                                         DataSlot="label-picker" />
+                        </section>
+
+                        <section class="wi-meta-section">
                             <h3 class="wi-side-label">GROUP</h3>
                             <p class="wi-side-value" data-slot="group">@GroupOf(selected)</p>
                         </section>
@@ -850,9 +868,21 @@
 
         if (Store.State.Selected is not { } selected) return;
 
-        await VersionEffects.SetVersionDefaultAsync(selected.Id, version.Id, !version.IsActive);
+        // Reloading the catalogue replaces the version instances the store held, so the selection has to be
+        // re-established against the new ones. Without this the store fell back to the first version and the switch
+        // showed that version's state instead of the one the user toggled.
+        var toggledId = version.Id;
+        var toggledName = version.Name;
+
+        await VersionEffects.SetVersionDefaultAsync(selected.Id, toggledId, !version.IsActive);
         await Effects.LoadAsync(Store);
         VersionEffects.LoadCached(VersionStore, Store.State.Templates);
+
+        await VersionEffects.SelectNodeAsync(VersionStore,
+            new TemplateSelectNode($"version:{toggledId}", toggledName, "version", toggledId));
+
+        var index = VersionStore.State.Versions.ToList().FindIndex(item => item.Id == toggledId);
+        if (index >= 0) VersionStore.Dispatch(new TemplateSetVersionIndex(index));
     }
 
     private async Task SetVersionDefaultAsync(ChangeEventArgs args)
