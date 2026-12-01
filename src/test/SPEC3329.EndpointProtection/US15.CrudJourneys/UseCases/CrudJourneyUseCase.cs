@@ -11,15 +11,11 @@ namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US15.CrudJourn
 /// </summary>
 public sealed class CrudJourneyUseCase : IAsyncLifetime
 {
-    private TinyToolsCrudBox? box;
-    private IPlaywright? playwright;
-    private IBrowser? browser;
-
     public Dictionary<string, object?> Results { get; } = new(StringComparer.Ordinal);
 
     public async ValueTask InitializeAsync()
     {
-        box = new TinyToolsCrudBox();
+        using var box = new TinyToolsCrudBox();
         await box.EnsureReadyAsync();
         Results["AppAddress"] = box.AppAddress;
 
@@ -29,18 +25,21 @@ public sealed class CrudJourneyUseCase : IAsyncLifetime
             return;
         }
 
-        playwright = await Playwright.CreateAsync();
-        browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
-        await RunAsync();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Headless = true,
+            // Chromium can fail to connect to loopback on Windows with ERR_NO_BUFFER_SPACE.
+            // https://issuetracker.google.com/issues/572515601
+            Args = OperatingSystem.IsWindows() ? ["--disable-features=TcpPortRandomizationWin"] : [],
+        });
+        await RunAsync(box, browser);
     }
 
     /// <summary>Runs every journey once during fixture setup; the facts read the recorded results.</summary>
-    private async Task RunAsync()
+    private async Task RunAsync(TinyToolsCrudBox box, IBrowser browser)
     {
-        await using var context = await browser!.NewContextAsync();
-        // Warm the host first: the probe that works issues an HTTP request before the browser,
-        // so the first browser load is not the host's very first render.
-        using (var warm = box!.CreateAppClient()) await warm.GetAsync("/templates");
+        await using var context = await browser.NewContextAsync();
         var page = await context.NewPageAsync();
         var circuitConnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var circuitFrames = 0;
@@ -168,11 +167,6 @@ public sealed class CrudJourneyUseCase : IAsyncLifetime
 
     public sealed record RenderResult(string? Output);
 
-    public async ValueTask DisposeAsync()
-    {
-        if (browser is not null) await browser.DisposeAsync();
-        playwright?.Dispose();
-        box?.Dispose();
-    }
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 #endif
