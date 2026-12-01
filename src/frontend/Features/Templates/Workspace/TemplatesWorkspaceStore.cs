@@ -107,10 +107,26 @@ public sealed class TemplatesWorkspaceStore
             ArgumentNullException.ThrowIfNull(template);
             ArgumentNullException.ThrowIfNull(labels);
 
-            store.Dispatch(new WorkspaceTemplateLabelsChanged(labels));
-
             if (store.State.Selected is { } current)
-                await library.UpdateAsync(current, ct);
+            {
+                var updated = new Template
+                {
+                    Id = current.Id,
+                    Name = current.Name,
+                    IsActive = current.IsActive,
+                    Versions = current.Versions,
+                    Packages = current.Packages,
+                    Labels = [.. labels],
+                };
+
+                var saved = await library.UpdateAsync(updated, ct);
+                if (saved is null)
+                    throw new InvalidOperationException("The selected template no longer exists.");
+            }
+
+            // Reflect the selection only after the server accepts it. This keeps the drawer aligned with
+            // the persisted association and lets a failed write leave the current state intact.
+            store.Dispatch(new WorkspaceTemplateLabelsChanged(labels));
         }
 
         /// <summary>Detaches a label from the selected template and persists the template.</summary>

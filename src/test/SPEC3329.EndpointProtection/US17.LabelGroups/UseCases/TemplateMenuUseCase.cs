@@ -76,7 +76,8 @@ public sealed class TemplateMenuUseCase : IAsyncLifetime
         Results["VersionsBefore"] = await page.Locator(pager).InnerTextAsync();
 
         await page.Locator("[data-slot='cmd-new-version']").ClickAsync();
-        await page.WaitForTimeoutAsync(800);
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('[data-slot=version-pager-text]')?.textContent?.includes('2 versions') === true");
 
         Results["VersionsAfter"] = await page.Locator(pager).InnerTextAsync();
     }

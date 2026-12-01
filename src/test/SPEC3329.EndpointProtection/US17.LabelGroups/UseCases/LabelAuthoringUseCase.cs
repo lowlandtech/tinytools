@@ -52,7 +52,7 @@ public sealed class LabelAuthoringUseCase : IAsyncLifetime
 
         // ── the menu is searchable ──────────────────────────────────────────────
         await page.Locator("[data-slot='label-search']").FillAsync("Group 1");
-        await page.WaitForTimeoutAsync(200);
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('[data-slot=menu-group]').length === 1");
 
         // Which of the two is empty: the menu, or the filtered rows?
         Results["MenuStillOpen"] = await page.Locator("[data-slot='label-menu']").CountAsync() == 1;
@@ -69,7 +69,7 @@ public sealed class LabelAuthoringUseCase : IAsyncLifetime
         }
 
         await page.Locator("[data-slot='label-search']").FillAsync("zzz");
-        await page.WaitForTimeoutAsync(250);
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('[data-slot=menu-group]').length === 0");
 
         Results["MenuOpenForNonMatch"] = await page.Locator("[data-slot='label-menu']").CountAsync() == 1;
         Results["NonMatchRows"] = await page.Locator("[data-slot='menu-group']").CountAsync();
@@ -94,7 +94,7 @@ public sealed class LabelAuthoringUseCase : IAsyncLifetime
         Results["ExclusiveStartsOff"] = await toggle.GetAttributeAsync("aria-checked") == "false";
 
         await toggle.ClickAsync();
-        await page.WaitForTimeoutAsync(200);
+        await page.WaitForFunctionAsync("() => document.querySelector('[data-slot=group-exclusive-toggle]')?.getAttribute('aria-checked') === 'true'");
         Results["ExclusiveTogglesOn"] =
             await page.Locator("[data-slot='group-exclusive-toggle']").GetAttributeAsync("aria-checked") == "true";
 

@@ -209,9 +209,10 @@ public sealed class PickerUseCase : IAsyncLifetime
             throw new InvalidOperationException($"Label selection did not finish. Body={body}; Screenshot={screenshot}");
         }
 
-        // The store dispatch renders optimistically while the awaited API update is in flight.
-        // Wait for the persisted state before reading it; the DOM changing alone is not proof.
-        var persisted = await WaitForPersistedLabelsAsync(template.Id);
+        // The browser event completes after the awaited store write. Confirm the persisted server record
+        // directly after the rendered selection has settled.
+        var persisted = (await box.ReadAllAsync()).FirstOrDefault(item => item.Id == template.Id)
+            ?? throw new InvalidOperationException($"Template {template.Id} was not returned by the API after label selection.");
         Results["HasHigh"] = persisted.Labels.Any(label => label.Title == "High");
         Results["HasLow"] = persisted.Labels.Any(label => label.Title == "Low");
         Results["HasFeature"] = persisted.Labels.Any(label => label.Title == "Feature");
@@ -219,24 +220,6 @@ public sealed class PickerUseCase : IAsyncLifetime
         var shot = Path.Combine(Path.GetTempPath(), "tinytools-label-picker.png");
         await page.ScreenshotAsync(new() { Path = shot });
         Results["Screenshot"] = shot;
-    }
-
-    private async Task<Template> WaitForPersistedLabelsAsync(Guid templateId)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        Template? last = null;
-        while (DateTime.UtcNow < deadline)
-        {
-            last = (await box!.ReadAllAsync()).FirstOrDefault(template => template.Id == templateId);
-            if (last is not null
-                && last.Labels.Any(label => label.Title == "Low")
-                && last.Labels.All(label => label.Title != "High"))
-                return last;
-
-            await Task.Delay(50);
-        }
-
-        throw new TimeoutException($"The API did not persist the picker choice. Labels: {string.Join(",", last?.Labels.Select(label => label.Title) ?? [])}");
     }
 
     public async ValueTask DisposeAsync()
