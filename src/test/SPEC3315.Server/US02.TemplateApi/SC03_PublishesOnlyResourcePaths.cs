@@ -1,6 +1,4 @@
 #if NET10_0_OR_GREATER
-using System.Net.Http.Json;
-using System.Text.Json;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3315.Server.US02.TemplateApi;
 

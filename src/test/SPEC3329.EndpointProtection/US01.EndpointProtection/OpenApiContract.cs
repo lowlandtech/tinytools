@@ -1,5 +1,4 @@
 #if NET10_0_OR_GREATER
-using System.Text.Json;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US01.EndpointProtection;
 

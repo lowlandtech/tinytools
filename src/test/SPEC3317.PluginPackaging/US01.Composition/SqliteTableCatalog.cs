@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3317.PluginPackaging.US01.Composition;
 

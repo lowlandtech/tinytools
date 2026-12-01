@@ -1,7 +1,4 @@
 #if NET10_0_OR_GREATER
-using System.Net;
-using System.Text;
-using LowlandTech.TinyTools.Frontend.Services.Http;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3315.Server.US03.TemplateStore;
 

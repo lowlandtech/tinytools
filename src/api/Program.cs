@@ -1,11 +1,3 @@
-using LowlandTech.TinyTools.Api.Authorization;
-using LowlandTech.TinyTools.Api.Domain;
-using LowlandTech.TinyTools.Api.Endpoints;
-using LowlandTech.TinyTools.Api.Services;
-using LowlandTech.TinyTools.Core.Abstractions;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 

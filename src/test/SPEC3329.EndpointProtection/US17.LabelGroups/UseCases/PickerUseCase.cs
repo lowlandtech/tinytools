@@ -1,10 +1,4 @@
 #if NET10_0_OR_GREATER
-using System.Net.Http;
-using System.Net.Http.Json;
-using LowlandTech.TinyTools.Core.Entities;
-using LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US15.CrudJourneys.Hosting;
-using LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US15.CrudJourneys.UseCases;
-using Microsoft.Playwright;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US17.LabelGroups.UseCases;
 
@@ -188,15 +182,14 @@ public sealed class PickerUseCase : IAsyncLifetime
 
         await page.Locator("[data-slot='label-picker-search']").FillAsync("Fea");
         await page.WaitForFunctionAsync("() => document.querySelectorAll('[data-slot=label-picker-row]').length === 1");
-
         // Record what the field actually holds, and whether the menu survived the fill.
         Results["SearchValue"] = await page.Locator("[data-slot='label-picker-search']").InputValueAsync();
         Results["MenuAfterFill"] = await page.Locator("[data-slot='label-picker-menu']").CountAsync();
+        // The field commits on change, so the re-render follows the Tab. One short settle, then measure.
+        await page.WaitForTimeoutAsync(300);
         Results["RowsAfterSearch"] = await page.Locator("[data-slot='label-picker-row']").CountAsync();
-        var html = await page.Locator("[data-slot='label-picker-menu']").EvaluateAsync<string>("e => e.innerHTML");
-        Results["PickerHtml"] = html.Replace("\n", " ").Substring(0, Math.Min(600, html.Length));
-
-        // Choosing Low from the exclusive group must replace High, not add to it.
+        // ── choosing Low from the exclusive group replaces High ─────────────────
+        // Clear the filter and commit it, because the field binds on change.
         await page.Locator("[data-slot='label-picker-search']").FillAsync("");
         await page.WaitForFunctionAsync("() => document.querySelectorAll('[data-slot=label-picker-row]').length === 3");
         await page.Locator("[data-slot='label-picker-row']", new() { HasTextString = "Low" }).First.ClickAsync();

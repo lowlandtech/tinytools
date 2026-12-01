@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics;
 
 namespace LowlandTech.TinyTools.Api.Authorization;
 

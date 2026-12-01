@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3304.Examples.US01.CSharpClassTemplate;
 

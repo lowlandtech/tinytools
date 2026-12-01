@@ -4,6 +4,20 @@ These lane rules supplement `D:/lowlandtech/AGENTS.md`. Follow the shared
 `agentic-scrum`, `agentic-gherkin` and `eng-tools` skills along with the
 Tinytools workitem board and this repository's issue and delivery rules.
 
+## C# imports and type names
+
+- Put every explicit C# `using` directive in the root `GlobalUsings.cs` file
+  for its project. This includes namespace, static, and alias directives. Do
+  not add file-level `using` directives or MSBuild `<Using Include>` items.
+- Do not write namespace-qualified type names in authored C# code. Use the
+  type name directly and add its namespace to that project's `GlobalUsings.cs`
+  file; use a global alias there if a type name is ambiguous. For example, use
+  `CancellationToken`, not `System.Threading.CancellationToken`.
+- These rules cover explicit source imports and referenced type names; keep
+  SDK-generated implicit global usings as configured. Namespace declarations
+  and resource-management `using` statements/declarations are not imports and
+  remain in their normal locations.
+
 ## Keep working after completing an item
 
 Finishing a workitem is a checkpoint inside the current run, not a reason to

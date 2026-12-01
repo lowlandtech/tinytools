@@ -1,8 +1,4 @@
 #if NET10_0_OR_GREATER
-using System.Net.Http.Json;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using LowlandTech.TinyTools.Tests.SPEC3315.Server.US02.TemplateApi;
 namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US01.EndpointProtection;
 [Trait(Spec.SPEC, "3329")]
 [Trait(Spec.SC, "05")]

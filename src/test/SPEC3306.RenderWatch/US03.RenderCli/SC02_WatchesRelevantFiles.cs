@@ -1,4 +1,3 @@
-using LowlandTech.TinyTools.Rendering;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3306.RenderWatch.US03.RenderCli;
 

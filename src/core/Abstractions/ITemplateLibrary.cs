@@ -1,6 +1,5 @@
 namespace LowlandTech.TinyTools.Core.Abstractions;
 
-using LowlandTech.TinyTools.Core.Entities;
 
 /// <summary>
 /// The template library the server exposes: the aggregate, its versions and the

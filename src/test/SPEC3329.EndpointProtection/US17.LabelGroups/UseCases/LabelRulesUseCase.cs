@@ -1,6 +1,4 @@
 #if NET10_0_OR_GREATER
-using LowlandTech.TinyTools.Core.Entities;
-using LowlandTech.TinyTools.Frontend.Features.Templates.Workspace;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US17.LabelGroups.UseCases;
 

@@ -1,4 +1,3 @@
-using System.Globalization;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3303.Infrastructure.US05.InvariantInterpolation;
 

@@ -1,5 +1,4 @@
 #if NET10_0_OR_GREATER
-using LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US17.LabelGroups.UseCases;
 
 namespace LowlandTech.TinyTools.Tests.SPEC3329.EndpointProtection.US17.LabelGroups;
 
@@ -37,6 +36,8 @@ public sealed class SC03_LabelPicker : IClassFixture<PickerUseCase>
     [Then("the rows before search should be 3")]
     [Trait("UAC", "03"), Fact]
     public void UAC03_EveryCatalogueLabelIsOffered() => useCase.Results["RowsBeforeSearch"].Should().Be(3);
+
+
 
     [Then("the rows after search should be 1")]
     [Trait("UAC", "04"), Fact]

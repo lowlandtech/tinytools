@@ -1,4 +1,3 @@
-using LowlandTech.TinyTools.Api.Authorization;
 
 namespace LowlandTech.TinyTools.Api.Endpoints;
 
