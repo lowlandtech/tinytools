@@ -7,6 +7,7 @@
 | M5 | Package and release integrity | The published package carries only runtime dependencies and no test-only types, the helper registry is immutable, one version authority produces every version surface, and exactly one workflow publishes each feed with real quality gates. |
 | M7 | Template API protection | Every template operation is authorized, bounded, observable and proven against a real host, with the same threat model the backend applies to its plugin surface. |
 | M6 | Tinytools server | A shared core entity model, an api host serving the template contract with this repository engine, a Blazor app on LowlandTech.Components driven by the imported store, the imported API, store and page specifications running against them, and packaging as a Harness extension plugin. |
+| M8 | Author and run versioned workflows | Users author ordered template and command steps in the existing Templates workspace; the existing API persists and serves immutable workflow versions; the existing CLI can fetch a selected version and execute it locally with the same safety boundaries as file-based workflows. |
 
 | Work | Scope | Title | Priority | Lane | Depends on | Status | Refined | Issue |
 |---|---|---|---|---|---|---|---|---|
@@ -80,6 +81,7 @@
 | M6-018 | SPEC3355-US01-SC01 | [Rebuild the templates workspace as the workitems manager layout](done/SPEC3355.US01.SC01.workitems-layout-workspace.md) | P1 | tinytools | M6-017 | done | true | [#135](https://github.com/lowlandtech/tinytools/issues/135) |
 | M6-019 | SPEC3356-US01-SC01 | [Label groups with values, exclusivity and the DSH label picker](done/SPEC3356.US01.SC01.label-groups-and-picker.md) | P1 | tinytools | M6-018 | done | true | [#136](https://github.com/lowlandtech/tinytools/issues/136) |
 | M6-020 | SPEC3357-US01-SC01 | [Add, page and select default template versions](done/SPEC3357.US01.SC01.template-version-management.md) | P1 | tinytools | M6-018 | done | true | [#137](https://github.com/lowlandtech/tinytools/issues/137) |
+| M6-022 | SPEC3360-US01-SC01 | [Version lifecycle, drawer-head actions and editor chrome](done/SPEC3360.US01.SC01.version-lifecycle-and-drawer-head.md) | P1 | tinytools | M6-019 | done | true | [#140](https://github.com/lowlandtech/tinytools/issues/140) |
 | M6-021 | SPEC3358-US01-SC01 | [Dismiss the templates command menu with Escape](done/SPEC3358.US01.SC01.command-menu-escape.md) | P1 | tinytools | M6-018 | done | true | [#138](https://github.com/lowlandtech/tinytools/issues/138) |
 | M7-001 | SPEC3329-US01-SC01 | [Prove every template endpoint with real requests](done/SPEC3329.US01.SC01.base-endpoint-coverage.md) | P1 | tinytools | None | done | true | [#99](https://github.com/lowlandtech/tinytools/issues/99) |
 | M7-002 | SPEC3329-US01-SC02 | [Refuse every template call without a valid credential](done/SPEC3329.US01.SC02.caller-authorization.md) | P1 | tinytools | M7-001 | done | true | [#100](https://github.com/lowlandtech/tinytools/issues/100) |
@@ -100,3 +102,6 @@
 | M7-017 | SPEC3342-US01-SC01 | [First-users validation slice](todo/SPEC3342.US01.SC01.first-users-validation-slice.md) | P1 | tinytools | None | todo | true | [#122](https://github.com/lowlandtech/tinytools/issues/122) |
 | M7-018 | SPEC3343-US01-SC01 | [Proposal: the product event vocabulary, and who owns it](todo/SPEC3343.US01.SC01.product-event-vocabulary.md) | P1 | tinytools | None | proposal | true | [#123](https://github.com/lowlandtech/tinytools/issues/123) |
 | M7-019 | SPEC3344-US01-SC01 | [Prepare the evidence instrument for the first-user pilot](done/SPEC3344.US01.SC01.pilot-evidence-instrument.md) | P1 | tinytools | None | done | true | [#124](https://github.com/lowlandtech/tinytools/issues/124) |
+| M8-001 | SPEC3361-US01-SC01 | [Store and serve versioned workflow definitions](todo/SPEC3361.US01.SC01.versioned-workflow-api.md) | P1 | tinytools | M6-020, M7-010 | todo | false | [#141](https://github.com/lowlandtech/tinytools/issues/141) |
+| M8-002 | SPEC3362-US01-SC01 | [Author ordered workflow steps in the existing Templates workspace](todo/SPEC3362.US01.SC01.workflow-authoring-ui.md) | P1 | tinytools | M8-001, M6-022 | todo | false | [#142](https://github.com/lowlandtech/tinytools/issues/142) |
+| M8-003 | SPEC3363-US01-SC01 | [Run API-backed workflow versions locally from the CLI](todo/SPEC3363.US01.SC01.cli-api-workflows.md) | P1 | tinytools | M8-001, M8-002 | todo | false | [#143](https://github.com/lowlandtech/tinytools/issues/143) |

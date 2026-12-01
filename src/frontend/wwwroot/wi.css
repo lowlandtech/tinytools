@@ -244,3 +244,13 @@
 /* The toolbar holds the command bar, so it must stack above the dismissal backdrop that sits at the page root
    beside it. Without this the backdrop covers the very control that opened the menu. */
 .wi-toolbar-fixed{position:relative;z-index:41}
+
+/* ── Version editor chrome ─────────────────────────────────────────────────────────────────────────────
+   The drawer head matches the toolbar's height so the two columns line up across the split, and carries the
+   actions. The metadata panel is the drawer surface rather than a dark panel: it sits beside a light editor, so a
+   dark slab read as a foreign surface. */
+.wi-drawer-head{height:57px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:.5px solid var(--dsw-alias-border-l1)}
+.wi-drawer-head-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.wi-metadata-panel{background:transparent}
+.wi-version-default{display:inline-flex;align-items:center;gap:8px}
+.wi-version-default input{accent-color:var(--dsw-alias-brand-primary);width:15px;height:15px;cursor:pointer;margin:0}

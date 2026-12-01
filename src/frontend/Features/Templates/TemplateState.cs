@@ -95,6 +95,27 @@ public record TemplateState
     public string? RenderError { get; init; }
 
     // Dirty tracking
+    /// <summary>
+    /// The version's lifecycle state, derived from the evidence the store holds.
+    ///
+    /// It is computed rather than stored: a hash means validated, a dirty flag means editing, and anything else is
+    /// saved. Storing it separately would let a version claim a state its content has not earned.
+    /// </summary>
+    public TemplateVersionState VersionState =>
+        // Validation first: it is the only state that carries a hash, so it is the strongest evidence.
+        IsCurrentContentValid || CurrentVersion is { Hash.Length: > 0 }
+            ? TemplateVersionState.Valid
+            : IsDirty
+                ? TemplateVersionState.Editing
+                : IsSaving
+                    ? TemplateVersionState.Saved
+                    // A version that has been neither edited nor saved in this session is New, which is what
+                    // offers Edit. Without this the New state was unreachable.
+                    : TemplateVersionState.New;
+
+    /// <summary>True once the current version has been saved in this session.</summary>
+    public bool IsSaving { get; init; }
+
     public bool IsDirty { get; init; }
     public bool SuppressDirty { get; init; }
     public bool ShowDirtyDialog { get; init; }

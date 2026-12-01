@@ -11,6 +11,13 @@ public class TemplateVersion
     public string? Json { get; set; }
     public string? Text { get; set; }
     public bool? IsValid { get; set; }
+
+    /// <summary>
+    /// Where this version sits in its life. Derived through
+    /// <see cref="TemplateVersionLifecycle"/> rather than assigned, so it cannot claim a state its content has not
+    /// earned.
+    /// </summary>
+    public TemplateVersionState State { get; set; } = TemplateVersionState.Saved;
     public Guid TemplateId { get; set; }
 
     public Template Template { get; set; } = null!;

@@ -175,8 +175,43 @@
                     <strong class="wi-editor-title" data-slot="version-current" data-version-name="@displayedVersion?.Name">
                         @selected.Name:@(displayedVersion?.Name ?? "—")
                     </strong>
-                    <button class="wi-btn" data-variant="ghost" data-slot="close"
-                            @onclick="() => Store.Dispatch(new WorkspaceTemplateSelected(null))">×</button>
+
+                    @* The actions live here, at the right, so the state and what it allows are read in one place. *@
+                    <div class="wi-drawer-head-actions" data-slot="drawer-actions">
+                        @if (VersionStore.State.CurrentVersion is { } headVersion && headVersion.TemplateId == selected.Id)
+                        {
+                            var actions = TemplateVersionLifecycle.ActionsFor(VersionStore.State.VersionState);
+
+                            @if (actions.Edit)
+                            {
+                                <button type="button" class="wi-btn" data-slot="version-edit"
+                                        @onclick="BeginVersionEditAsync">Edit</button>
+                            }
+
+                            @if (actions.Cancel)
+                            {
+                                <button type="button" class="wi-btn" data-slot="version-cancel"
+                                        @onclick="CancelVersionEditAsync">Cancel</button>
+                            }
+
+                            @if (actions.Save)
+                            {
+                                <button type="button" class="wi-btn" data-variant="primary" data-slot="version-save"
+                                        disabled="@(!VersionStore.State.CanSave)"
+                                        @onclick="SaveVersionAsync">Save</button>
+                            }
+
+                            @if (actions.Validate)
+                            {
+                                <button type="button" class="wi-btn" data-slot="version-validate"
+                                        disabled="@VersionStore.State.IsValidating"
+                                        @onclick="ValidateVersionAsync">Validate</button>
+                            }
+                        }
+
+                        <button class="wi-btn" data-variant="ghost" data-slot="close"
+                                @onclick="() => Store.Dispatch(new WorkspaceTemplateSelected(null))">×</button>
+                    </div>
                 </div>
 
                 <div class="wi-editor-shell" data-slot="editor-shell">
@@ -238,21 +273,15 @@
                         @if (VersionStore.State.CurrentVersion is { } editableVersion && editableVersion.TemplateId == selected.Id)
                         {
                             <section class="wi-meta-section" data-slot="version-controls">
-                                <label class="wi-version-default">
+                                @* Default is the last control on the panel, and a switch rather than a checkbox:
+                                   it reads as a setting that is on or off. *@
+                                <label class="wi-version-default wi-toggle">
                                     <input type="checkbox" role="switch" aria-label="Default version"
                                            data-slot="version-default" checked="@editableVersion.IsActive"
                                            disabled="@VersionStore.State.IsValidating"
                                            @onchange="SetVersionDefaultAsync" />
-                                    <span>Default version</span>
+                                    <span class="wi-toggle-label">Default version</span>
                                 </label>
-                                <div class="wi-version-actions">
-                                    <button type="button" class="wi-btn" data-slot="version-validate"
-                                            disabled="@VersionStore.State.IsValidating"
-                                            @onclick="ValidateVersionAsync">Validate</button>
-                                    <button type="button" class="wi-btn" data-variant="primary" data-slot="version-save"
-                                            disabled="@(!VersionStore.State.CanSave)"
-                                            @onclick="SaveVersionAsync">Save</button>
-                                </div>
                                 @if (VersionStore.State.ValidationError is { } validationError)
                                 {
                                     <p class="wi-error" role="alert" data-slot="version-error">@validationError</p>
@@ -604,6 +633,29 @@
         if (version is null) return;
         _versionPageIndex = pageIndex;
         await SelectVersionAsync(version);
+    }
+
+    /// <summary>
+    /// Edit marks the version as being edited, which is what reveals Cancel and Save.
+    ///
+    /// The content is left as it is: the user asked to edit, not to change anything yet.
+    /// </summary>
+    private async Task BeginVersionEditAsync()
+    {
+        VersionStore.Dispatch(new TemplateMarkDirty());
+        await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Cancel abandons the edit and restores the stored content, so an abandoned change cannot be mistaken for a
+    /// saved one.
+    /// </summary>
+    private async Task CancelVersionEditAsync()
+    {
+        if (VersionStore.State.CurrentVersion is { } version)
+            VersionStore.Dispatch(new TemplateMarkDirty(false));
+
+        await Task.CompletedTask;
     }
 
     private async Task CreateVersionAsync()
