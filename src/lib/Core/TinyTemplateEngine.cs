@@ -604,10 +604,21 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
     {
         // First, remove comments (@* ... *@)
         template = RemoveComments(template);
-        
+
         // Normalize line endings to \n for consistent processing
         template = template.Replace("\r\n", "\n").Replace("\r", "\n");
-        
+
+        // A template stored as JSON arrives with its breaks as the two characters `\` and `n`, so the whole body is
+        // one line and the block scanner - which works line by line - finds no line beginning with a directive. The
+        // template then rendered to nothing while reporting success.
+        //
+        // Normalising only when the template has no real line break at all keeps this narrow: a template that
+        // genuinely spans lines is untouched, so a body that means to emit a literal `\n` in its output still can.
+        if (!template.Contains('\n') && template.Contains("\\n", StringComparison.Ordinal))
+        {
+            template = template.Replace("\\n", "\n");
+        }
+
         // Every plain line is emitted with the canonical LF separator, so output does
         // not vary by host platform. A block replaces whole source lines and carries
         // its own terminating line break, so one is only appended when the block
