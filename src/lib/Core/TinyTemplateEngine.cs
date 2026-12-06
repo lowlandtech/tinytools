@@ -702,7 +702,7 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
 #endif
 
 #if NET7_0_OR_GREATER
-    [GeneratedRegex(@"@foreach\s*\(\s*var\s+(\w+)\s+in\s+([^)]+)\)\s*\{", RegexOptions.Compiled)]
+    [GeneratedRegex(@"@foreach\s*\(\s*var\s+(\w+)\s+in\s+((?:[^()]|\([^()]*\))+)\)\s*\{", RegexOptions.Compiled)]
     private static partial Regex ForeachPattern();
 #else
     private static readonly Regex _foreachPattern = new Regex(@"@foreach\s*\(\s*var\s+(\w+)\s+in\s+([^)]+)\)\s*\{", RegexOptions.Compiled);
@@ -710,7 +710,7 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
 #endif
 
 #if NET7_0_OR_GREATER
-    [GeneratedRegex(@"@foreach\s*\(\s*var\s+(\w+)\s+in\s+([^)]+?)\)\s*$", RegexOptions.Compiled)]
+    [GeneratedRegex(@"@foreach\s*\(\s*var\s+(\w+)\s+in\s+((?:[^()]|\([^()]*\))+?)\)\s*$", RegexOptions.Compiled)]
     private static partial Regex ForeachEndPattern();
 #else
     private static readonly Regex _foreachEndPattern = new Regex(@"@foreach\s*\(\s*var\s+(\w+)\s+in\s+([^)]+?)\)\s*$", RegexOptions.Compiled);
@@ -875,20 +875,43 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
         var itemVar = match.Groups[1].Value;
         var collectionExpr = match.Groups[2].Value.Trim();
 
-        // Get the collection
+        // Get the collection.
+        //
+        // Two failures look alike here and must be told apart:
+        //
+        //   * `Context.Missing.Where(...)` - the root variable does not exist at all. A pipe helper would turn that
+        //     into an empty list, so it has to be refused before resolution or the typo reads as "no items".
+        //   * `Context.Model.typo` - the root exists but the path does not resolve. Resolution returns null, which
+        //     the null branch below refuses. Nothing to special-case.
+        //
+        // A variable the author deliberately set to null is a third case: present, null, and a legitimate empty
+        // result. `Has` answers exactly that question for the root segment.
+        var basePath = collectionExpr;
+        var pipe = basePath.IndexOf('|');
+        if (pipe >= 0) basePath = basePath[..pipe];
+
+        basePath = basePath.Trim();
+        if (basePath.StartsWith("Context.", StringComparison.OrdinalIgnoreCase))
+            basePath = basePath["Context.".Length..];
+
+        // Only the root segment names a context variable; the rest is a navigation inside it.
+        var rootDot = basePath.IndexOf('.');
+        var rootKey = rootDot > 0 ? basePath[..rootDot] : basePath;
+
+        if (!context.Has(rootKey))
+        {
+            throw UnresolvedDirective(
+                "TR004",
+                $"The @foreach collection '{collectionExpr}' could not be resolved: '{rootKey}' is not in the context.",
+                startIndex);
+        }
+
         var collection = _resolver.ResolveExpression(collectionExpr, context);
         if (collection == null)
         {
-            // A collection that cannot be resolved is a refusal, not an empty result. Skipping the block in
-            // silence deleted a section of the output while the render reported success, so the caller received a
-            // truncated file and found out later from an unrelated compile error.
-            //
-            // A variable the template author deliberately set to null is a different thing: "no items this time" is
-            // a legitimate empty result, and rendering nothing is exactly what it asked for. Only a path that
-            // resolves to nothing at all means the template asked for data that does not exist.
-            if (!context.Has(collectionExpr.StartsWith("Context.", StringComparison.OrdinalIgnoreCase)
-                    ? collectionExpr["Context.".Length..]
-                    : collectionExpr))
+            // The root exists but the path did not navigate to a collection. A key set to null on purpose is an
+            // empty result; a path that resolves to nothing is a template asking for data that does not exist.
+            if (!context.Has(basePath))
             {
                 throw UnresolvedDirective(
                     "TR004",

@@ -394,8 +394,60 @@ public partial class VariableResolver
     /// <summary>
     /// Resolves a variable expression and returns the typed value.
     /// </summary>
+    /// <summary>
+    /// The lambda forms a template writes in a loop collection, as regular expressions.
+    ///
+    /// Compiled once. Each captures the member path and, where there is one, the compared value - so the rewrite
+    /// below is a substitution rather than a second parser.
+    /// </summary>
+    private static readonly System.Text.RegularExpressions.Regex WhereLambdaPattern = new(
+        @"\.Where\(\s*(?<var>\w+)\s*=>\s*\k<var>\.(?<path>[\w.]+)\s*(?<op>==|!=)\s*""(?<value>[^""]*)""\s*\)",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex OrderByLambdaPattern = new(
+        @"\.OrderBy\(\s*(?<var>\w+)\s*=>\s*\k<var>\.(?<path>[\w.]+)\s*\)",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// Rewrites a loop-collection expression into the pipe-helper form the resolver already understands.
+    ///
+    /// A collection that contains one of these lambdas is not a path, so resolving it as one returns null and the
+    /// directive text leaked into the output. Rewriting first keeps a single implementation of each rule.
+    /// </summary>
+    private static string TranslateCollectionExpression(string expression)
+    {
+        if (!expression.Contains("=>", StringComparison.Ordinal)) return expression;
+
+        var translated = WhereLambdaPattern.Replace(expression, match =>
+            $" | where:{match.Groups["path"].Value}{match.Groups["op"].Value}{match.Groups["value"].Value}");
+
+        translated = OrderByLambdaPattern.Replace(
+            translated, match => $" | orderby:{match.Groups["path"].Value}");
+
+        // Anything still carrying a lambda cannot be expressed by the helpers, and must not be emitted verbatim.
+        if (translated.Contains("=>", StringComparison.Ordinal))
+        {
+            throw new TemplateResolutionException(
+                "TR006",
+                $"The collection expression '{expression}' uses a form this engine cannot evaluate. "
+                + "Supported: Where(x => x.member == \"value\"), Where(x => x.member != \"value\") "
+                + "and OrderBy(x => x.member).",
+                1,
+                1);
+        }
+
+        return translated;
+    }
+
     public object? ResolveExpression(string expression, ToolContext context)
     {
+        // A loop collection may be a lambda over the item. Translate it into the helper form first: resolving it as
+        // a path returns null, which is how the directive text used to survive into the output.
+        if (expression.Contains("=>", StringComparison.Ordinal))
+        {
+            expression = TranslateCollectionExpression(expression);
+        }
+
         // An expression may chain pipe helpers, exactly as a ${...} token does.
         if (expression.Contains('|'))
         {
