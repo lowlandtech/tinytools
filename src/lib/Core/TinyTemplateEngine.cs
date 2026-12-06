@@ -90,8 +90,14 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
 
             if (options.FailOnNull && _resolver.ResolveExpression(path, context) is null)
             {
+                // The full path, not just the root: a template with several tokens needs to know which one failed,
+                // and the path is what its author wrote. The text after "Unresolved" is what the caller reads in the
+                // renderer's message, so the whole expression belongs there.
                 throw new TemplateResolutionException(
-                    "TR003", $"'{root}' resolved to null while FailOnNull is set.", line, column);
+                    "TR003",
+                    $"Unresolved interpolation path: '{expression}'. The value at '{path}' does not exist in the model.",
+                    line,
+                    column);
             }
         }
     }

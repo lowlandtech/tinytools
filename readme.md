@@ -291,6 +291,7 @@ var template = """
 | **Iteration** | `@foreach (var x in collection) { }` | `@foreach (var item in Context.Items) { ... }` |
 | **Comments** | `@* comment *@` | `@* TODO: Fix this *@` |
 | **Literal at sign** | `@@` | `@@page` emits `@page` |
+| **Unresolved path** | fails the render | `${Context.Typo}` stops the render unless `--lenient` |
 | **Comparison Operators** | `>`, `>=`, `<`, `<=`, `==`, `!=` | `@if (Context.Age >= 21) { ... }` |
 
 ## Emitting a literal `@`
@@ -310,6 +311,29 @@ removes the ambiguity: `@@` always means one literal at sign, and an unescaped d
 
 This is what makes tinytools able to generate Razor, CSHTML, PowerShell with `@variables`, and e-mail templates with
 `@handles`.
+
+## Unresolved interpolation
+
+A `${...}` path that does not exist in the model **fails the render**: the command exits non-zero, no output file is
+written, and the diagnostic names the path.
+
+```
+before ${Context.Model.missing.path} after     ->  refused: Unresolved interpolation path: 'Context.Model.missing.path'
+```
+
+This is the default because the alternative is worse. A template that misnames a property used to substitute nothing,
+so the file was written, the run reported success, and the hole surfaced later as an unrelated error in whatever
+consumed it.
+
+A path that exists and holds an empty string still substitutes, so the two cases stay distinguishable:
+
+| Model | Template | Result |
+|---|---|---|
+| `{}` | `${Context.Model.Name}` | refused — the path does not exist |
+| `{"Name":""}` | `${Context.Model.Name}` | renders empty — the value is empty |
+
+To render a missing value as nothing, pass `--lenient`. Use it where a template genuinely treats absence as
+meaningful; it restores the previous behaviour for that run only.
 
 ## Pipe Helpers
 

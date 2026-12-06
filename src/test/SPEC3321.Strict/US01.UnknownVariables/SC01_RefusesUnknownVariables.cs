@@ -68,7 +68,7 @@ public sealed class SC01_RefusesUnknownVariables : IClassFixture<UseCases.Strict
 
     [Then("the strict null should be TR003")]
     [Trait("UAC", "04"), Fact]
-    public void UAC04_RefusesNullWhenAsked() => ((string)useCase.Cases["StrictNull"]!).Should().StartWith("TR003|1|1|'Alias' resolved to null");
+    public void UAC04_RefusesNullWhenAsked() => ((string)useCase.Cases["StrictNull"]!).Should().StartWith("TR003|1|1|Unresolved interpolation path: 'Context.Alias'");
 
     [Then("the null output should be none")]
     [Trait("UAC", "08"), Fact]

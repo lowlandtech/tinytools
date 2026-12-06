@@ -272,7 +272,9 @@ static int RunRender(string[] args)
     string? output = null;
     string? outDir = null;
     var root = Directory.GetCurrentDirectory();
-    var strict = false;
+    // Refuse an interpolation path that does not resolve. `--lenient` restores the old substitution, which is the
+    // documented opt-out for a template that wants a missing value to render as nothing.
+    var strict = true;
 
     for (var i = 1; i < args.Length; i++)
     {
@@ -283,6 +285,7 @@ static int RunRender(string[] args)
             case "--out-dir" when i + 1 < args.Length: outDir = args[++i]; break;
             case "--root" when i + 1 < args.Length: root = args[++i]; break;
             case "--strict": strict = true; break;
+            case "--lenient": strict = false; break;
             default: templates.Add(args[i]); break;
         }
     }

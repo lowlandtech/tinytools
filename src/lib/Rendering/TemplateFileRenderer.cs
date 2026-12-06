@@ -31,7 +31,7 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
         string? modelPath,
         string outputPath,
         string root,
-        bool strict = false)
+        bool strict = true)
     {
         if (string.IsNullOrWhiteSpace(templatePath)) throw new ArgumentException("A template path is required.", nameof(templatePath));
         if (string.IsNullOrWhiteSpace(outputPath)) throw new ArgumentException("An output path is required.", nameof(outputPath));
@@ -98,7 +98,7 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
         string? modelPath,
         string outputPath,
         string root,
-        bool strict = false)
+        bool strict = true)
     {
         if (string.IsNullOrWhiteSpace(outputPath)) throw new ArgumentException("An output path is required.", nameof(outputPath));
 
