@@ -5,7 +5,17 @@ const string Usage = """
     tinytools render <template> [<template>...] --output <file> | --out-dir <dir> [--model model.json] [--root directory]
     tinytools test <directory> [--approve]
     tinytools watch <template> --output <file> [--model model.json] [--root directory]
+    tinytools --version
+
+    A template of `-` is read from stdin, so a pipeline can render without a file.
     """;
+
+// The tool reports its own version, so a consumer can record which build produced an artefact.
+if (args.Length == 1 && args[0] == "--version")
+{
+    Console.WriteLine(ToolVersion());
+    return 0;
+}
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
@@ -200,6 +210,22 @@ static async Task<int> RunApiWorkflowAsync(string[] args)
 
 
 
+/// <summary>
+/// The tool's own version, including the source revision the build stamps.
+///
+/// Read from the assembly rather than a constant, so it cannot drift from the package that was installed.
+/// </summary>
+static string ToolVersion()
+{
+    var assembly = typeof(TinyTemplateEngine).Assembly;
+    var informational = assembly.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()
+        ?.InformationalVersion;
+
+    if (!string.IsNullOrWhiteSpace(informational)) return informational;
+
+    return assembly.GetName().Version?.ToString() ?? "unknown";
+}
+
 static object? ToModel(JsonElement value) => value.ValueKind switch
 {
     JsonValueKind.Object => value.EnumerateObject().ToDictionary(property => property.Name, property => ToModel(property.Value), StringComparer.OrdinalIgnoreCase),
@@ -274,7 +300,13 @@ static int RunRender(string[] args)
         foreach (var template in templates)
         {
             var destination = output ?? Path.Combine(outDir!, Path.GetFileNameWithoutExtension(template) + ".txt");
-            var result = renderer.Render(template, model, destination, root, strict);
+
+            // `-` means "the piped input": a pipeline has no path, so the text is read from stdin and the label `-`
+            // is what appears in the result and in any refusal.
+            var result = template == "-"
+                ? renderer.RenderText(Console.In.ReadToEnd(), "-", model, destination, root, strict)
+                : renderer.Render(template, model, destination, root, strict);
+
             Console.WriteLine($"{(result.Success ? "rendered" : "failed"),-9} {template}: {result.Message}");
             if (!result.Success) failures++;
         }

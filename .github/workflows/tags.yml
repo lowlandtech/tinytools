@@ -91,11 +91,28 @@ jobs:
     
     - name: Pack NuGet package
       run: dotnet pack src/lib/LowlandTech.TinyTools.csproj --configuration Release --no-build --output ./artifacts
+
+    # The CLI ships as a `dotnet tool`, so a consumer installs a version instead of building this source tree. It is
+    # a separate package because a tool package has one entry point and the library has none.
+    - name: Pack the CLI tool
+      run: dotnet pack src/cli/LowlandTech.TinyTools.Cli.csproj --configuration Release --no-build --output ./artifacts
+
+    # The hash is recorded beside the artefacts so a consumer can say which build produced its output.
+    - name: Record artefact versions and hashes
+      run: |
+        cd ./artifacts
+        for file in *.nupkg; do
+          echo "$(sha256sum "$file")"
+        done | tee ./hashes.txt
+        ls -l
+
     
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v2
       with:
-        files: ./artifacts/*.nupkg
+        files: |
+          ./artifacts/*.nupkg
+          ./artifacts/hashes.txt
         generate_release_notes: true
         draft: false
         prerelease: false

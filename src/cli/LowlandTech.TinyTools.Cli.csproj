@@ -6,6 +6,14 @@
     <Nullable>enable</Nullable>
     <AssemblyName>tinytools</AssemblyName>
     <RootNamespace>LowlandTech.TinyTools.Cli</RootNamespace>
+
+    <!-- Installable as a dotnet tool, so a consumer gets a version instead of building this source tree.
+         The command name is what `tinytools render ...` resolves to after `dotnet tool install`. -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>tinytools</ToolCommandName>
+    <PackageId>LowlandTech.TinyTools.Cli</PackageId>
+    <Description>Render templates, run workflows and drive snapshots.</Description>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <!-- The CLI is a host over the library: it renders, runs workflows and drives snapshots,

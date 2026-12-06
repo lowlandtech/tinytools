@@ -7,3 +7,5 @@ global using System.Text.Json;
 global using YamlDotNet.Serialization;
 global using YamlDotNet.Serialization.NamingConventions;
 global using System.Net.Http.Json;
+global using LowlandTech.TinyTools;
+global using System.Reflection;

@@ -109,6 +109,6 @@
 | M3-006 | SPEC3300-US13-SC01 | [Render directives nested inside a directive block](done/SPEC3300.US13.SC01.nested-control-flow.md) | P1 | tinytools | None | done | true | [#145](https://github.com/lowlandtech/tinytools/issues/145) |
 | M3-007 | SPEC3300-US14-SC01 | [Accept an expression as the loop collection](done/SPEC3300.US14.SC01.loop-expressions.md) | P1 | tinytools | None | done | true | [#146](https://github.com/lowlandtech/tinytools/issues/146) |
 | M3-008 | SPEC3300-US15-SC01 | [Escape a literal at sign in the output](done/SPEC3300.US15.SC01.literal-at-sign.md) | P1 | tinytools | None | done | true | [#147](https://github.com/lowlandtech/tinytools/issues/147) |
-| M4-012 | SPEC3306-US04-SC01 | [Install the CLI so consumers do not build its source](todo/SPEC3306.US04.SC01.installed-cli.md) | P1 | tinytools | None | todo | false | [#148](https://github.com/lowlandtech/tinytools/issues/148) |
-| M2-013 | SPEC3302-US06-SC01 | [Render a single-line directive block](todo/SPEC3302.US06.SC01.single-line-directive-block.md) | P1 | tinytools | M3-006 | todo | false | |
-| M2-014 | SPEC3302-US06-SC02 | [Fail the render on a missing interpolation path](todo/SPEC3302.US06.SC02.missing-interpolation-path.md) | P1 | tinytools | M2-012 | todo | false | |
+| M4-012 | SPEC3306-US04-SC01 | [Install the CLI so consumers do not build its source](done/SPEC3306.US04.SC01.installed-cli.md) | P1 | tinytools | None | done | true | [#148](https://github.com/lowlandtech/tinytools/issues/148) |
+| M2-013 | SPEC3302-US06-SC01 | [Render a single-line directive block](todo/SPEC3302.US06.SC01.single-line-directive-block.md) | P1 | tinytools | M3-006 | todo | false | [#149](https://github.com/lowlandtech/tinytools/issues/149) |
+| M2-014 | SPEC3302-US06-SC02 | [Fail the render on a missing interpolation path](todo/SPEC3302.US06.SC02.missing-interpolation-path.md) | P1 | tinytools | M2-012 | todo | false | [#150](https://github.com/lowlandtech/tinytools/issues/150) |
