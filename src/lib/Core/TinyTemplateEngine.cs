@@ -651,9 +651,18 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
         return template.EndsWith('\n') ? resultStr : resultStr.TrimEnd('\n');
     }
 
+    /// <summary>
+    /// A directive whose structure or data could not be evaluated, reported as a refusal with its line.
+    ///
+    /// The code is stable so a host can react without parsing the message, and the line is the directive's own -
+    /// which is the whole point: the author needs to be told where the render stopped, not to discover it from a
+    /// truncated file.
+    /// </summary>
+    private static TemplateResolutionException UnresolvedDirective(string code, string message, int lineIndex) =>
+        new(code, message, lineIndex + 1, 1);
+
     private static void AppendBlock(StringBuilder result, string processed, bool hasFollowingLine)
-    {
-        result.Append(processed);
+    {        result.Append(processed);
         if (hasFollowingLine && processed.Length > 0 && !processed.EndsWith('\n'))
         {
             result.Append('\n');
@@ -870,9 +879,25 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
         var collection = _resolver.ResolveExpression(collectionExpr, context);
         if (collection == null)
         {
-            _logger.LogWarning("@foreach var {Var} in {Collection} → null, skipping block", itemVar, collectionExpr);
-            var skipEnd = useEndSyntax ? FindEndMarker(lines, startIndex) : FindClosingBrace(lines, startIndex);
-            return (string.Empty, skipEnd);
+            // A collection that cannot be resolved is a refusal, not an empty result. Skipping the block in
+            // silence deleted a section of the output while the render reported success, so the caller received a
+            // truncated file and found out later from an unrelated compile error.
+            //
+            // A variable the template author deliberately set to null is a different thing: "no items this time" is
+            // a legitimate empty result, and rendering nothing is exactly what it asked for. Only a path that
+            // resolves to nothing at all means the template asked for data that does not exist.
+            if (!context.Has(collectionExpr.StartsWith("Context.", StringComparison.OrdinalIgnoreCase)
+                    ? collectionExpr["Context.".Length..]
+                    : collectionExpr))
+            {
+                throw UnresolvedDirective(
+                    "TR004",
+                    $"The @foreach collection '{collectionExpr}' could not be resolved.",
+                    startIndex);
+            }
+
+            var emptyEnd = useEndSyntax ? FindEndMarker(lines, startIndex) : FindClosingBrace(lines, startIndex);
+            return (string.Empty, emptyEnd);
         }
 
         // Extract block content
@@ -952,7 +977,12 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
             blockLines.Add(line);
         }
 
-        return (BlockText(blockLines), lines.Length);
+        // Reaching the end of the template with the block still open means the closing brace was never found.
+        // Returning what was collected would emit a fragment of a block as if it were the whole render.
+        throw UnresolvedDirective(
+            "TR005",
+            "A directive block was opened but its closing brace was never found.",
+            startIndex);
     }
 
     private int FindClosingBrace(string[] lines, int startIndex)
