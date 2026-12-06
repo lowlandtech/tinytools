@@ -55,6 +55,14 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
 
     private void ValidateStrict(string template, ToolContext context, TemplateRenderOptions options)
     {
+        // Every loop variable the template declares is a legitimate root inside its own body. Validation runs before
+        // any iteration, so without this `${item.name}` is reported as an unknown context key - a refusal about the
+        // template's own syntax rather than about the data.
+        var loopVariables = LoopVariablePattern()
+            .Matches(template)
+            .Select(match => match.Groups["name"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
         foreach (System.Text.RegularExpressions.Match match in StrictTokenPattern.Matches(template))
         {
             var (line, column) = LocateToken(template, match.Index);
@@ -82,6 +90,8 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
             }
 
             var root = path.Split('.')[0];
+            if (loopVariables.Contains(root)) continue;
+
             if (!context.Has(root))
             {
                 throw new TemplateResolutionException(
@@ -648,6 +658,14 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
         // a boundary either.
         var result = new StringBuilder();
         var lines = template.Split('\n');
+
+        // A directive whose block opens and closes on one line is split at its braces, so the line-oriented scanner
+        // sees the same shape it would from the multi-line form. This is done before the scan rather than inside an
+        // extractor because `@if` and `@foreach` have separate extractors, and one normalisation keeps them agreeing.
+        //
+        // Only a line that both opens and closes a directive block is touched, and the braces are preserved as their
+        // own lines, so the emitted text of the multi-line form is unchanged.
+        lines = SplitSingleLineDirectiveBlocks(lines);
         var lineIndex = 0;
 
         while (lineIndex < lines.Length)
@@ -697,6 +715,124 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
     private static TemplateResolutionException UnresolvedDirective(string code, string message, int lineIndex) =>
         new(code, message, lineIndex + 1, 1);
 
+    /// <summary>
+    /// Splits a directive block that opens and closes on one line into the multi-line shape the scanner expects.
+    ///
+    /// `@foreach (…) {<t>${t.name}</t>}` becomes three lines: the directive with its brace, the body, and the closing
+    /// brace. The scanner is line-oriented by design, so giving it the shape it already handles is what fixes this
+    /// without touching either extractor.
+    ///
+    /// Only a line containing a directive keyword is considered, and only when its braces balance on that line - an
+    /// ordinary line with a brace, or a directive whose body spans lines, is left exactly as it is.
+    /// </summary>
+    private static string[] SplitSingleLineDirectiveBlocks(string[] lines)
+    {
+        // Fast path: a template with no directive on any line needs no rewriting at all.
+        var anyDirective = false;
+        foreach (var line in lines)
+        {
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("@foreach", StringComparison.Ordinal)
+                || trimmed.StartsWith("@if", StringComparison.Ordinal))
+            {
+                anyDirective = true;
+                break;
+            }
+        }
+
+        if (!anyDirective) return lines;
+
+        var expanded = new List<string>(lines.Length + 4);
+
+        foreach (var line in lines)
+        {
+            var trimmed = line.TrimStart();
+
+            if ((trimmed.StartsWith("@foreach", StringComparison.Ordinal)
+                 || trimmed.StartsWith("@if", StringComparison.Ordinal))
+                && TrySplitBlocks(line, out var pieces))
+            {
+                expanded.AddRange(pieces);
+                continue;
+            }
+
+            expanded.Add(line);
+        }
+
+        return [.. expanded];
+    }
+
+    /// <summary>
+    /// Breaks one line into directive-line, body, closing-brace lines when it opens and closes a block itself.
+    ///
+    /// Returns false for anything else, including text after the closing brace and interpolation containing braces, so
+    /// the only input it changes is the one this exists for.
+    /// </summary>
+    private static bool TrySplitBlocks(string line, out List<string> pieces)
+    {
+        pieces = [];
+
+        var open = line.IndexOf('{');
+        if (open < 0) return false;
+
+        // The directive's own brace must be the last thing before the body: a condition may not contain a brace.
+        var depth = 0;
+        var cursor = open;
+
+        for (; cursor < line.Length; cursor++)
+        {
+            var c = line[cursor];
+
+            if (c == '$' && cursor + 1 < line.Length && line[cursor + 1] == '{')
+            {
+                var close = FindInterpolationEnd(line, cursor + 2);
+                if (close >= 0) { cursor = close; continue; }
+            }
+
+            if (c == '{') depth++;
+            else if (c == '}')
+            {
+                depth--;
+                if (depth == 0) break;
+            }
+        }
+
+        // Unbalanced on this line: the body spans lines, which the scanner already handles.
+        if (depth != 0) return false;
+
+        var head = line[..open].TrimEnd();
+        var body = line[(open + 1)..cursor];
+        var tail = line[(cursor + 1)..];
+
+        // Anything after the closing brace is not part of this block, so leave the line alone rather than guess where
+        // it belongs.
+        if (tail.Trim().Length > 0) return false;
+
+        pieces.Add(head + " {");
+        if (body.Length > 0) pieces.Add(body);
+        pieces.Add("}");
+
+        return true;
+    }
+
+    /// <summary>The index of the `}` closing a `${...}` token, or -1 when it does not close on this line.</summary>
+    private static int FindInterpolationEnd(string line, int from)
+    {
+        var depth = 1;
+
+        for (var cursor = from; cursor < line.Length; cursor++)
+        {
+            if (line[cursor] == '{') depth++;
+            else if (line[cursor] == '}')
+            {
+                depth--;
+                if (depth == 0) return cursor;
+            }
+        }
+
+        return -1;
+    }
+
     private static void AppendBlock(StringBuilder result, string processed, bool hasFollowingLine)
     {        result.Append(processed);
         if (hasFollowingLine && processed.Length > 0 && !processed.EndsWith('\n'))
@@ -720,6 +856,15 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
     {
         return CommentPattern().Replace(template, string.Empty);
     }
+
+#if NET7_0_OR_GREATER
+    [GeneratedRegex(@"@foreach\s*\(\s*var\s+(?<name>\w+)\s+in")]
+    private static partial Regex LoopVariablePattern();
+#else
+    private static readonly Regex _loopVariablePattern =
+        new(@"@foreach\s*\(\s*var\s+(?<name>\w+)\s+in", RegexOptions.Compiled);
+    private static Regex LoopVariablePattern() => _loopVariablePattern;
+#endif
 
 #if NET7_0_OR_GREATER
     [GeneratedRegex(@"@if\s*\((.+?)\)\s*\{", RegexOptions.Compiled)]
