@@ -88,7 +88,10 @@ public sealed class InstalledCliUseCase : IDisposable
              "LowlandTech.TinyTools.Cli", "--version", version],
             work);
 
-        var exe = Path.Combine(toolHome, "tinytools.exe");
+        // The launcher name carries the platform suffix: `tinytools.exe` on Windows, `tinytools` elsewhere, and on
+        // Unix it is the extensionless file that is executable. Hard-coding one name made this fact fail on Linux
+        // while passing on Windows, which is a defect in the test rather than in the tool.
+        var exe = Path.Combine(toolHome, OperatingSystem.IsWindows() ? "tinytools.exe" : "tinytools");
         Results["Installed"] = install.Exit == 0 && File.Exists(exe);
 
         if (!Results.Equals(true) && !File.Exists(exe))
