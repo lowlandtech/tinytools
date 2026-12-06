@@ -54,9 +54,10 @@ public sealed class RenderFailureUseCase : IDisposable
         var message = unresolvedResult.Message;
         Results["DiagnosticNamed"] = message.Contains("foreach", StringComparison.OrdinalIgnoreCase)
             && message.Contains("typo", StringComparison.Ordinal);
-        Results["DiagnosticHasLine"] = message.Contains("line", StringComparison.OrdinalIgnoreCase)
-            || message.Contains(":1", StringComparison.Ordinal)
-            || message.Contains('1');
+        // The line has to be *in the text*, not merely available as a property: a caller reads the message. The
+        // earlier form checked for the character '1', which passed on Windows only because the temp path contains
+        // digits.
+        Results["DiagnosticHasLine"] = message.Contains("line 1", StringComparison.OrdinalIgnoreCase);
 
         // ── a successful render must be byte-identical ─────────────────────────
         var good = Path.Combine(work, "good.tpl");

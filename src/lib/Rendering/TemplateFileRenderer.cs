@@ -76,7 +76,7 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
         {
             // Named refusal: the input is identified and the previous output is untouched
             // because the file is only written after a complete render exists.
-            return new(templatePath, false, $"Template '{templatePath}' failed: {error.Message}");
+            return new(templatePath, false, Describe(error, templatePath));
         }
 
         var directory = Path.GetDirectoryName(fullOutput);
@@ -147,7 +147,7 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
         {
             // Named refusal: the input is identified and the previous output is untouched
             // because the file is only written after a complete render exists.
-            return new(displayName, false, $"Template '{displayName}' failed: {error.Message}");
+            return new(displayName, false, Describe(error, displayName));
         }
 
         var directory = Path.GetDirectoryName(fullOutput);
@@ -156,6 +156,18 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
 
         return new(displayName, true, $"Rendered '{displayName}' to '{outputPath}'.", outputPath);
     }
+
+    /// <summary>
+    /// A refusal as a caller reads it: what failed, where, and the stable code.
+    ///
+    /// The line and code were properties of the exception and never reached the message, so a caller was told a
+    /// render failed without being told where - which is exactly the "somewhere else" failure this release exists to
+    /// remove.
+    /// </summary>
+    private static string Describe(Exception error, string displayName) =>
+        error is TemplateResolutionException resolution
+            ? $"Template '{displayName}' failed at line {resolution.Line}: {resolution.Message} ({resolution.Code})"
+            : $"Template '{displayName}' failed: {error.Message}";
 
     /// <summary>
     /// Renders every input in order. A failing entry does not stop the batch; the caller
