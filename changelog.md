@@ -1,3 +1,42 @@
+# 2026.12.6
+
+## A render refuses instead of truncating, and templates can generate templates
+
+This release closes the four engine gaps found while generating a Blazor client from a schema. Every one of them
+produced a file that looked successful and was wrong.
+
+### A render either completes or fails
+
+A `@foreach` whose collection could not be resolved rendered nothing, wrote the file, exited 0 and reported success.
+A 9 KB template came out at 932 bytes and the truncation surfaced later as an unrelated compiler error in the project
+that consumed it. Two guards now refuse with a stable code and the directive's line: `TR004` when a collection path
+resolves to nothing, `TR005` when a block's closing brace is never found. No file is written on failure and the CLI
+exits non-zero.
+
+A collection the template **deliberately set to null** still renders nothing — "no items this time" is a legitimate
+empty result, and `TR004` distinguishes it from a path that does not exist.
+
+### A loop collection accepts a filter or an order expression
+
+`@foreach (var c in Context.Columns.Where(c => c.name != "Id"))` was emitted into the output verbatim, so the
+consumer received C# instead of data. `Where` and `OrderBy` lambdas are now translated into the pipe helpers that
+already implement filtering and ordering, so there is one implementation of each rule rather than two. A lambda the
+helpers cannot express is refused by name with the supported forms listed.
+
+### Nested blocks render when the template arrives as JSON
+
+Nesting already worked with real line breaks. It did not work when the breaks arrived as the two characters `\n` —
+which is what a template body stored as JSON is — because the block scanner works line by line and found no line
+beginning with a directive. Such a template rendered to nothing. Breaks are now normalised when the template has no
+real newline at all, which leaves a genuinely multi-line template untouched.
+
+### A literal `@` can be emitted
+
+`@@` emits one at sign. Before it, `a@@b` produced two characters and a bare `@foreach` was executed while `@page`,
+`@using`, `@inject` and `@code` passed through untouched — so an author could not tell which `@` was safe, and a
+generated `.razor` file lost whichever directive came first. The escape is resolved before the control-flow scan, so
+`@@foreach` is written rather than run, and existing unescaped templates behave exactly as before.
+
 # 2026.10.8
 
 ## One render per edit, not per write
