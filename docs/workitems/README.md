@@ -108,5 +108,5 @@
 | M2-012 | SPEC3302-US05-SC01 | [Fail the render when a directive cannot be evaluated](done/SPEC3302.US05.SC01.fail-on-unevaluated-directive.md) | P0 | tinytools | None | done | true | [#144](https://github.com/lowlandtech/tinytools/issues/144) |
 | M3-006 | SPEC3300-US13-SC01 | [Render directives nested inside a directive block](done/SPEC3300.US13.SC01.nested-control-flow.md) | P1 | tinytools | None | done | true | [#145](https://github.com/lowlandtech/tinytools/issues/145) |
 | M3-007 | SPEC3300-US14-SC01 | [Accept an expression as the loop collection](done/SPEC3300.US14.SC01.loop-expressions.md) | P1 | tinytools | None | done | true | [#146](https://github.com/lowlandtech/tinytools/issues/146) |
-| M3-008 | SPEC3300-US15-SC01 | [Escape a literal at sign in the output](doing/SPEC3300.US15.SC01.literal-at-sign.md) | P1 | tinytools | None | doing | true | [#147](https://github.com/lowlandtech/tinytools/issues/147) |
-| M4-007 | SPEC3306-US04-SC01 | [Install the CLI so consumers do not build its source](todo/SPEC3306.US04.SC01.installed-cli.md) | P1 | tinytools | None | todo | false | |
+| M3-008 | SPEC3300-US15-SC01 | [Escape a literal at sign in the output](done/SPEC3300.US15.SC01.literal-at-sign.md) | P1 | tinytools | None | done | true | [#147](https://github.com/lowlandtech/tinytools/issues/147) |
+| M4-012 | SPEC3306-US04-SC01 | [Install the CLI so consumers do not build its source](todo/SPEC3306.US04.SC01.installed-cli.md) | P1 | tinytools | None | todo | false | [#148](https://github.com/lowlandtech/tinytools/issues/148) |

@@ -8,6 +8,14 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
 {
     private const int CompiledPlanCapacity = 128;
 
+    /// <summary>
+    /// Stands in for an escaped at sign while the template is processed.
+    ///
+    /// A control character rather than something readable, so no template can contain it by accident, and restorable
+    /// with a plain replace. Using a bare `@` would let the escape be re-read as the start of another directive.
+    /// </summary>
+    private const string AtSentinel = "\u0001";
+
     private static readonly System.Text.RegularExpressions.Regex IncludePattern = new(
         """@include\(\s*['"](?<name>[^'"]+)['"]\s*\)""",
         System.Text.RegularExpressions.RegexOptions.Compiled);
@@ -608,6 +616,14 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
         // Normalize line endings to \n for consistent processing
         template = template.Replace("\r\n", "\n").Replace("\r", "\n");
 
+        // The escape is `@@`, which is what a Razor author already writes and reads as "one at sign". It has to be
+        // resolved before the control-flow scan, or `@@foreach` reads as a directive and is executed rather than
+        // emitted - the asymmetry that made a generated `.razor` page impossible.
+        //
+        // A sentinel is substituted rather than a bare `@`, so the emitted character cannot then be mistaken for the
+        // start of another directive. It is restored immediately before the render returns.
+        template = template.Replace("@@", AtSentinel);
+
         // A template stored as JSON arrives with its breaks as the two characters `\` and `n`, so the whole body is
         // one line and the block scanner - which works line by line - finds no line beginning with a directive. The
         // template then rendered to nothing while reporting success.
@@ -659,7 +675,10 @@ public partial class TinyTemplateEngine : ITemplateEngine, ITemplateCompiler
         // Split leaves a final empty line when the template ends with a line break, so
         // a template without one has to lose the separator this loop added.
         var resultStr = result.ToString();
-        return template.EndsWith('\n') ? resultStr : resultStr.TrimEnd('\n');
+        resultStr = template.EndsWith('\n') ? resultStr : resultStr.TrimEnd('\n');
+
+        // Restore every escaped at sign now that no further directive scanning happens.
+        return resultStr.Replace(AtSentinel, "@");
     }
 
     /// <summary>

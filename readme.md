@@ -290,7 +290,26 @@ var template = """
 | **Negation** | `@if (!condition) { }` | `@if (!Context.IsExpired) { ... }` |
 | **Iteration** | `@foreach (var x in collection) { }` | `@foreach (var item in Context.Items) { ... }` |
 | **Comments** | `@* comment *@` | `@* TODO: Fix this *@` |
+| **Literal at sign** | `@@` | `@@page` emits `@page` |
 | **Comparison Operators** | `>`, `>=`, `<`, `<=`, `==`, `!=` | `@if (Context.Age >= 21) { ... }` |
+
+## Emitting a literal `@`
+
+Write `@@` for one at sign. That is the same escape Razor uses, so a template that generates Razor needs no second
+convention.
+
+```
+@@page "/items"            ->  @page "/items"
+@@code { }                 ->  @code { }
+@@foreach (var x in y) {}  ->  @foreach (var x in y) {}
+```
+
+Without the escape a bare `@foreach` or `@if` is **executed** by the engine, while `@page`, `@using`, `@inject` and
+`@code` pass through untouched — so a generated `.razor` file used to lose whichever directive came first. Escaping
+removes the ambiguity: `@@` always means one literal at sign, and an unescaped directive always runs.
+
+This is what makes tinytools able to generate Razor, CSHTML, PowerShell with `@variables`, and e-mail templates with
+`@handles`.
 
 ## Pipe Helpers
 
