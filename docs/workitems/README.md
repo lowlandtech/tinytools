@@ -105,3 +105,7 @@
 | M8-001 | SPEC3361-US01-SC01 | [Store and serve versioned workflow definitions](done/SPEC3361.US01.SC01.versioned-workflow-api.md) | P1 | tinytools | M6-020, M7-010 | done | true | [#141](https://github.com/lowlandtech/tinytools/issues/141) |
 | M8-002 | SPEC3362-US01-SC01 | [Author ordered workflow steps in the existing Templates workspace](done/SPEC3362.US01.SC01.workflow-authoring-ui.md) | P1 | tinytools | M8-001, M6-022 | done | true | [#142](https://github.com/lowlandtech/tinytools/issues/142) |
 | M8-003 | SPEC3363-US01-SC01 | [Run API-backed workflow versions locally from the CLI](done/SPEC3363.US01.SC01.cli-api-workflows.md) | P1 | tinytools | M8-001, M8-002 | done | true | [#143](https://github.com/lowlandtech/tinytools/issues/143) |
+| M2-012 | SPEC3302-US05-SC01 | [Fail the render when a directive cannot be evaluated](todo/SPEC3302.US05.SC01.fail-on-unevaluated-directive.md) | P0 | tinytools | None | todo | false | |
+| M3-006 | SPEC3300-US13-SC01 | [Render directives nested inside a directive block](todo/SPEC3300.US13.SC01.nested-control-flow.md) | P1 | tinytools | None | todo | false | |
+| M3-007 | SPEC3300-US14-SC01 | [Accept an expression as the loop collection](todo/SPEC3300.US14.SC01.loop-expressions.md) | P1 | tinytools | None | todo | false | |
+| M3-008 | SPEC3300-US15-SC01 | [Escape a literal at sign in the output](todo/SPEC3300.US15.SC01.literal-at-sign.md) | P1 | tinytools | None | todo | false | |
