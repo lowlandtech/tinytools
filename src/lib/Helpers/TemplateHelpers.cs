@@ -33,6 +33,7 @@ public static class TemplateHelpers
         Registry["replace"] = (value, arg) => Replace(value?.ToString(), arg);
         Registry["padleft"] = (value, arg) => PadLeft(value?.ToString(), arg);
         Registry["padright"] = (value, arg) => PadRight(value?.ToString(), arg);
+        Registry["pluralize"] = (value, _) => Pluralize(value?.ToString());
 
         // Date helpers
         Registry["format"] = (value, arg) => Format(value, arg);
@@ -113,6 +114,28 @@ public static class TemplateHelpers
     public static bool Exists(string name) => Registry.ContainsKey(name);
 
     #region String Helpers
+
+    /// <summary>
+    /// The plural spelling of a singular name, so a template can name a collection
+    /// navigation without a second input: Address becomes Addresses, Opportunity
+    /// becomes Opportunities, Contact becomes Contacts.
+    /// </summary>
+    private static string? Pluralize(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return value;
+        var word = value.Trim();
+        if (word.Length < 2) return word + "s";
+        if (word.EndsWith("y", StringComparison.OrdinalIgnoreCase)
+            && !"aeiou".Contains(char.ToLowerInvariant(word[^2])))
+            return word[..^1] + "ies";
+        if (word.EndsWith("s", StringComparison.OrdinalIgnoreCase)
+            || word.EndsWith("x", StringComparison.OrdinalIgnoreCase)
+            || word.EndsWith("z", StringComparison.OrdinalIgnoreCase)
+            || word.EndsWith("ch", StringComparison.OrdinalIgnoreCase)
+            || word.EndsWith("sh", StringComparison.OrdinalIgnoreCase))
+            return word + "es";
+        return word + "s";
+    }
 
     private static string? Capitalize(string? value)
     {
