@@ -181,6 +181,34 @@ static async Task<int> RunApiWorkflowAsync(string[] args)
             new JsonSerializerOptions(JsonSerializerDefaults.Web))
             ?? throw new InvalidOperationException("The stored definition is not a workflow.");
 
+        // A step pins a template as tpl-…@number. The API that served the workflow also
+        // serves that version's content, so a run needs no template checkout: fetch each
+        // pinned template once and point the step at the local file.
+        var templateCache = Path.Combine(Path.GetTempPath(), "tinytools", "api-templates", id.ToString("N"));
+        var fetched = 0;
+        foreach (var step in definition.Steps)
+        {
+            if (!string.Equals(step.Type, "template", StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(step.Template))
+                continue;
+
+            var reference = step.Template;
+            var at = reference.LastIndexOf('@');
+            if (!reference.StartsWith("tpl-", StringComparison.OrdinalIgnoreCase) || at <= 4)
+                continue;
+            if (!int.TryParse(reference[(at + 1)..], out _))
+                continue;
+
+            var templateId = reference[..at];
+            var number = reference[(at + 1)..];
+            var content = await client.GetStringAsync($"/api/templates/{templateId}/versions/{number}/content");
+            Directory.CreateDirectory(templateCache);
+            var fileName = templateId + "@" + number + ".tt";
+            await File.WriteAllTextAsync(Path.Combine(templateCache, fileName), content);
+            step.Template = fileName;
+            fetched++;
+        }
+
         object? model = modelFile is null
             ? null
             : ToModel(JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(modelFile)));
@@ -194,7 +222,7 @@ static async Task<int> RunApiWorkflowAsync(string[] args)
             // The template root is where the caller's templates live, not where output is written: a workflow
             // fetched from the API names templates that exist on this machine, and --root only says where its
             // output goes.
-            templateRootDirectory: templateRoot);
+            templateRootDirectory: fetched > 0 ? templateCache : templateRoot);
 
         foreach (var step in result.Steps)
             Console.WriteLine($"{(step.Changed ? "changed" : "unchanged"),-9} {step.Id ?? step.Type}: {step.Message}");

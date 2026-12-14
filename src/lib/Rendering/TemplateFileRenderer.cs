@@ -69,6 +69,12 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
         try
         {
             var context = new ExecutionContext { Model = model };
+            // A model's top-level names are also context variables, so a template can name
+            // `${Context.table.name}` just as a workflow loop binds `table` for the same template.
+            if (model is IDictionary<string, object?> values)
+            {
+                foreach (var pair in values) context.Set(pair.Key, pair.Value);
+            }
             var options = strict ? TemplateRenderOptions.Strict : TemplateRenderOptions.Lenient;
             rendered = _engine.Render(template, context, options);
         }
@@ -140,6 +146,10 @@ public sealed class TemplateFileRenderer(TinyTemplateEngine? engine = null)
         try
         {
             var context = new ExecutionContext { Model = model };
+            if (model is IDictionary<string, object?> values)
+            {
+                foreach (var pair in values) context.Set(pair.Key, pair.Value);
+            }
             var options = strict ? TemplateRenderOptions.Strict : TemplateRenderOptions.Lenient;
             rendered = _engine.Render(template, context, options);
         }
